@@ -143,6 +143,11 @@ function card(domain, item) {
   li.append(el('h3', { textContent: domain }),
     el('p', {}, el('span', { className: 'tag', textContent: `Tool says: ${VERDICT[result.verdict]}` }), guess ? `. You guessed: ${VERDICT[guess]}` : ''),
     el('p', { className: 'note', textContent: `${origin} · fetch ${t.fetch_status} · ${t.model_used ?? 'no model'}${t.fallback_triggered ? ' (fallback)' : ''} · ${t.tokens_in} in / ${t.tokens_out} out · ${t.latency_ms} ms · ${t.quotes_verified} verified, ${t.quotes_struck_out} struck${t.short_circuited_by_rule ? ' · skipped by rule' : ''}` }));
+  if (result.verdict === 'unclear' && result.criteria.length) {
+    const open = result.criteria.filter((c) => c.met === 'unknown');
+    li.append(el('p', {}, el('span', { className: 'pill', textContent: `${result.criteria.length - open.length}/${result.criteria.length} criteria verified · ${open.length} missing` }),
+      ` ${open.map((c) => c.text).join('; ')}`));
+  }
   if (result.disqualifier) {
     li.append(el('p', { textContent: `Rejected by your rule, no AI used. ${result.disqualifier.rule}` }), result.disqualifier.quote && el('blockquote', { textContent: result.disqualifier.quote }));
   }

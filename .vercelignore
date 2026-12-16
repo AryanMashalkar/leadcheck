@@ -1,3 +1,5 @@
 .env*
 data/snapshots.json
 test/
+# Local dev server only: deployed, Vercel would treat it as the whole app.
+server.js

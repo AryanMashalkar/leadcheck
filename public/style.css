@@ -29,3 +29,4 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 pre { white-space: pre-wrap; max-height: 16rem; overflow: auto; background: var(--bg); padding: .75rem; border-radius: 6px; font-size: .85rem; }
 .decision { border-top: 1px solid var(--line); margin-top: .75rem; }
 #live { width: auto; }
+.pill { display: inline-block; padding: 2px 10px; border: 1px solid #d4a72c; border-radius: 999px; background: #fff8e1; font-weight: 600; }

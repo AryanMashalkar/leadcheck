@@ -1,0 +1,11 @@
+{
+  "product": "An API uptime and incident alert tool sold to small software teams (fictional founder, used for the demo and the study).",
+  "criteria": [
+    "Sells a software product to businesses",
+    "Offers a public API or developer documentation",
+    "Offers a free plan or self-serve signup, not only a sales call",
+    "Is currently hiring (lists open roles)"
+  ],
+  "excludedPhrases": ["uptime monitoring", "status page monitoring"],
+  "excludedDomains": []
+}

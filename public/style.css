@@ -1,0 +1,31 @@
+:root { --ink: #16202a; --muted: #52606d; --line: #cbd2d9; --bg: #f7f8fa; --card: #fff; --ok: #17663a; --bad: #a4161a; --warn: #8a5300; --accent: #1f4fbf; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+header, main { max-width: 52rem; margin: 0 auto; padding: 1rem; }
+h1 { margin: 0; }
+h2 { font-size: 1.15rem; }
+header p, .note { color: var(--muted); }
+label { display: block; margin: .75rem 0; font-weight: 600; }
+input, textarea, select { display: block; width: 100%; margin-top: .25rem; padding: .5rem; font: inherit; font-weight: 400; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+fieldset { border: 1px solid var(--line); border-radius: 6px; }
+fieldset label { display: inline-block; margin: .25rem 1rem .25rem 0; font-weight: 400; }
+fieldset input { display: inline; width: auto; margin-right: .3rem; }
+button { font: inherit; padding: .55rem 1rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+button.secondary { background: var(--card); color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid #f0a500; outline-offset: 2px; }
+.row, .export { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.error { color: var(--bad); width: 100%; }
+#leads { list-style: none; padding: 0; }
+.lead { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--warn); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+.lead.fit { border-left-color: var(--ok); }
+.lead.not-fit { border-left-color: var(--bad); }
+.lead h3 { margin: 0 0 .25rem; }
+.tag { font-weight: 600; }
+.criterion { margin: .6rem 0; padding-left: .75rem; border-left: 2px solid var(--line); }
+.quote { display: block; text-align: left; border: 0; background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+.struck { color: var(--bad); }
+.struck s { color: var(--muted); }
+pre { white-space: pre-wrap; max-height: 16rem; overflow: auto; background: var(--bg); padding: .75rem; border-radius: 6px; font-size: .85rem; }
+.decision { border-top: 1px solid var(--line); margin-top: .75rem; }
+#live { width: auto; }

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LeadCheck: check your lead list, with proof</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>LeadCheck</h1>
+    <p>Which companies on your list are worth contacting? The AI quotes their own pages, code checks every quote, and you decide.</p>
+  </header>
+  <main>
+    <form id="setup" novalidate>
+      <h2>1. Your customer and your list</h2>
+      <label>What you sell <input id="product" maxlength="300"></label>
+      <label>A good customer must (one per line, up to 6) <textarea id="criteria" rows="4"></textarea></label>
+      <label>Reject if their site says (one phrase per line) <textarea id="excluded" rows="2"></textarea></label>
+      <label>Company websites (one per line, up to 20) <textarea id="urls" rows="6"></textarea></label>
+      <fieldset id="guesses" hidden>
+        <legend>2. Guess first, before the AI answers</legend>
+      </fieldset>
+      <label id="liveRow" hidden><input type="checkbox" id="live"> Re-run live on Groq (uses the shared free quota). Unticked: saved pages and saved model answers, 0 API calls.</label>
+      <details>
+        <summary>Use your own free Groq key (optional)</summary>
+        <label>Groq API key, sent with each check and not stored <input id="apiKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
+      </details>
+      <div class="row">
+        <button type="submit" id="go">Check companies</button>
+        <button type="button" id="sample" class="secondary">Load sample</button>
+      </div>
+      <p id="formError" class="error" role="alert"></p>
+      <p class="note">Enter company websites only, not people. Page text is sent to a free model provider (Groq).</p>
+    </form>
+
+    <section id="review" hidden>
+      <h2>3. Review every company</h2>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p id="hud" class="note"></p>
+      <ol id="leads"></ol>
+      <div class="export">
+        <button type="button" id="export">Export reviewed list (CSV)</button>
+        <button type="button" id="restart" class="secondary">Start again</button>
+        <ul id="blockers" class="error" role="alert"></ul>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -288,3 +288,16 @@ test('a two-word quote cannot reject a company', async () => {
 test('one company never sends more than the total text budget to the model', () => {
   assert.ok(Object.entries(BUDGET).filter(([k]) => k !== 'pasted').reduce((n, [, v]) => n + v, 0) <= 5500);
 });
+
+test('the first-screen specimen matches what the sample run really shows', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { start, analyze } = await import('../lib/api.js');
+  const sample = JSON.parse(await readFile(new URL('../data/sample.json', import.meta.url)));
+  const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  const { json } = start({ urls: ['calendly.com', 'basecamp.com'], profile: sample.profile, guesses: { 'calendly.com': 'fit', 'basecamp.com': 'fit' }, sample: true });
+  const criteria = async (domain) => (await analyze({ ...json, domain })).json.result.criteria;
+  const verified = html.match(/<strong>calendly\.com<\/strong> <q>(.+?)<\/q>/)[1];
+  const struck = html.match(/<strong>basecamp\.com<\/strong> <s>(.+?)<\/s>/)[1];
+  assert.ok((await criteria('calendly.com')).some((c) => c.verified && c.quote === verified));
+  assert.ok((await criteria('basecamp.com')).some((c) => c.struckReason === 'wrong_chunk' && c.quote === struck));
+});

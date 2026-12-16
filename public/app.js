@@ -8,9 +8,11 @@ const el = (tag, props = {}, ...children) => {
 const lines = (id) => $(id).value.split('\n').map((s) => s.trim()).filter(Boolean);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const VERDICT = { fit: 'Fit', 'not fit': 'Not fit', unclear: 'Unclear' };
+const STRUCK = { not_found: 'Struck: not found in chunk', wrong_chunk: 'Struck: wrong chunk', short: 'Struck: too short' };
+const BACKUP_MODEL = 'openai/gpt-oss-20b';
 
 let sampleLoaded = false;
-let session = null; // { run, signature, items: Map(domain -> {result, signature, pageText, decision}) }
+let session = null; // { run, signature, started, items: Map(domain -> {result, signature, pageText, decision}) }
 
 const SAMPLE = {
   product: 'An API uptime and incident alert tool sold to small software teams (fictional founder, used for the demo and the study).',
@@ -27,17 +29,31 @@ function domainOf(input) {
   }
 }
 
+const listed = () => [...new Set(lines('urls').map(domainOf).filter((d) => d?.includes('.')))];
+const pickedGuesses = () => Object.fromEntries([...$('guesses').querySelectorAll('input:checked')].map((i) => [i.dataset.domain, i.value]));
+
 function renderGuesses() {
-  const box = $('guesses');
-  const wanted = [...new Set(lines('urls').map(domainOf).filter((d) => d?.includes('.')))].slice(0, 2);
-  const kept = Object.fromEntries([...box.querySelectorAll('input:checked')].map((i) => [i.dataset.domain, i.value]));
-  box.hidden = !wanted.length;
-  box.replaceChildren(box.querySelector('legend'), ...wanted.map((domain) => el('div', {}, el('strong', { textContent: domain + ': ' }),
-    ...['fit', 'not fit'].map((v) => {
+  const kept = pickedGuesses();
+  $('guesses').replaceChildren(...listed().slice(0, 2).map((domain) => el('fieldset', {}, el('legend', { textContent: domain }),
+    el('a', { href: 'https://' + domain, target: '_blank', rel: 'noopener noreferrer', textContent: 'Open their site' }),
+    el('div', { className: 'segmented' }, ...['fit', 'not fit'].map((v) => {
       const radio = el('input', { type: 'radio', name: 'guess-' + domain, value: v, checked: kept[domain] === v });
       radio.dataset.domain = domain;
-      return el('label', {}, radio, v);
-    }))));
+      return el('label', {}, radio, el('span', { textContent: VERDICT[v] }));
+    })))));
+}
+
+const STEPS = { setup: 0, blind: 1, review: 2 };
+function setStep(n) {
+  [...$('steps').children].forEach((li, i) => (i === n ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current')));
+}
+function showView(id) {
+  for (const view of Object.keys(STEPS)) $(view).hidden = view !== id;
+  setStep(STEPS[id]);
+  // The pitch is for the first screen; later steps need the room.
+  $('pitch').hidden = id !== 'setup';
+  window.scrollTo(0, 0);
+  $(id).querySelector('h2').focus?.({ preventScroll: true });
 }
 
 async function post(path, body) {
@@ -49,6 +65,18 @@ async function post(path, body) {
 // One company at a time: the free tier allows only a few requests per minute.
 async function analyse(domain, pasted) {
   const current = session;
+  // Pasted text goes to the model, so the bar must stop saying "0 API calls" before the answer is back.
+  if (pasted?.trim()) current.pasting += 1;
+  updateBar();
+  try {
+    await request(current, domain, pasted);
+  } finally {
+    if (pasted?.trim()) current.pasting -= 1;
+    updateBar();
+  }
+}
+
+async function request(current, domain, pasted) {
   for (let attempt = 1; ; attempt++) {
     const { status, json } = await post('/api/analyze', { run: current.run, signature: current.signature, domain, pasted, apiKey: $('apiKey').value.trim() || undefined });
     if (session !== current) return;
@@ -66,129 +94,257 @@ async function analyse(domain, pasted) {
   }
 }
 
+const guessOf = (domain) => session.run.guesses[domain];
+const clashes = (result) => Boolean(guessOf(result.domain)) && result.verdict !== 'unclear' && guessOf(result.domain) !== result.verdict;
+
 // Companies that most need a human come first.
 function risk({ result }) {
-  if (result.status === 'unreadable' || result.status === 'offline') return 0;
-  if (result.criteria.some((c) => c.struck)) return 1;
-  return { unclear: 2, fit: 3, 'not fit': 4 }[result.verdict];
+  if (result.criteria.some((c) => c.struck)) return 0;
+  if (result.status === 'unreadable' || result.status === 'offline') return 1;
+  if (result.status === 'disqualified') return 6;
+  if (clashes(result)) return 2;
+  return { unclear: 3, fit: 4, 'not fit': 5 }[result.verdict];
 }
 
-function highlight(pre, text, quote) {
-  const needle = quote.toLowerCase().replace(/^["'.\s]+|["'.\s]+$/g, '');
-  const at = needle ? text.replace(/\n/g, ' ').toLowerCase().indexOf(needle) : -1;
-  if (at < 0) return pre.replaceChildren(text);
-  const mark = el('mark', { textContent: text.slice(at, at + needle.length) });
-  pre.replaceChildren(text.slice(0, at), mark, text.slice(at + needle.length));
-  pre.scrollTop = mark.offsetTop - pre.offsetTop - 40;
+// Mirrors blockers() in lib/export.js. The server's 409 is the real lock.
+function pendingReason(item) {
+  if (!item) return 'Not analysed yet';
+  const { result, decision: d } = item;
+  if (!d?.action) return 'Waiting for your decision';
+  const final = finalVerdict(result, d);
+  if (final !== 'fit' && final !== 'not fit') return 'Choose fit or not fit';
+  if ((d.action === 'reject' || final !== result.verdict) && String(d.reason ?? '').trim().length < 10) return 'Write a reason of at least 10 characters';
+  return '';
 }
+
+function finalVerdict(result, d) {
+  if (d.action === 'approve') return result.verdict;
+  return d.action === 'reject' ? 'not fit' : d.verdict;
+}
+
+// Replacements are one character for one, so positions in the flattened copy match the original.
+const flat = (s) => s.toLowerCase().replace(/\s/g, ' ').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-');
+
+function highlighted(text, quote) {
+  const needle = flat(quote).replace(/^["'.\s]+|["'.\s]+$/g, '');
+  const at = needle ? flat(text).indexOf(needle) : -1;
+  if (at < 0) return [text];
+  return [text.slice(0, at), el('mark', { textContent: text.slice(at, at + needle.length) }), text.slice(at + needle.length)];
+}
+
+const pageUrl = (result, name) => {
+  const url = result.pages.find((p) => p.name === name)?.url;
+  return url && /^https?:/.test(url) ? url : '';
+};
 
 function sourceLink(result, page) {
-  const url = result.pages.find((p) => p.name === page)?.url;
-  return url && /^https?:/.test(url) ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: `${page} page` }) : el('span', { textContent: `${page} text` });
+  const url = pageUrl(result, page);
+  return url ? el('a', { className: 'source', href: url, target: '_blank', rel: 'noopener noreferrer', textContent: `Source: ${page} page` }) : el('span', { className: 'source', textContent: `Source: ${page} text` });
 }
 
-function criterionView(item, c, show) {
-  const answer = { yes: 'Yes', no: 'No', unknown: 'Not shown on the pages' }[c.met];
-  const box = el('div', { className: 'criterion' }, el('div', { textContent: `${c.text}: ${answer}` }));
+let uid = 0;
+function quoteView(item, c) {
+  // Offline hints have no chunk, so the whole page text stands in.
+  const text = c.chunk || item.pageText[c.page] || '';
+  const pre = el('pre', { id: `chunk-${++uid}`, hidden: true, tabIndex: 0 });
+  const button = el('button', { type: 'button', className: 'quote' }, el('q', { textContent: c.quote }), el('span', { className: 'toggle', textContent: 'Show passage' }));
+  button.setAttribute('aria-expanded', 'false');
+  button.setAttribute('aria-controls', pre.id);
+  button.onclick = () => {
+    pre.hidden = !pre.hidden;
+    button.setAttribute('aria-expanded', String(!pre.hidden));
+    button.lastChild.textContent = pre.hidden ? 'Show passage' : 'Hide passage';
+    if (pre.hidden) return;
+    pre.replaceChildren(...highlighted(text, c.quote));
+    const mark = pre.querySelector('mark');
+    if (mark) pre.scrollTop = mark.offsetTop - pre.offsetTop - 40;
+  };
+  return [button, sourceLink(item.result, c.page), pre];
+}
+
+function criterionView(item, c) {
+  const [state, label] = c.struck ? ['struck', 'Struck'] : c.hint ? ['open', 'Hint only'] : { yes: ['yes', 'Yes'], no: ['no', 'No'], unknown: ['open', 'Not shown'] }[c.met];
+  const box = el('li', { className: 'criterion' }, el('span', { className: `answer ${state}`, textContent: label }), el('p', { textContent: c.text }));
   if (c.struck) {
-    const why = { short: 'quote too short to prove anything', wrong_chunk: 'quote is not in the cited passage', not_found: 'quote is not on the site' }[c.struckReason];
-    box.append(el('div', { className: 'struck' }, 'Removed by the checker (' + why + '): ', el('s', { textContent: c.quote })));
+    box.append(el('p', { className: 'struck' }, el('s', { textContent: c.quote || '(no quote given)' }), el('span', { className: 'tag', textContent: STRUCK[c.struckReason] ?? 'Struck' })));
   } else if (c.quote) {
-    box.append(el('button', { type: 'button', className: 'quote', textContent: `${c.hint ? 'Unchecked hint: ' : ''}“${c.quote}”`, onclick: () => show(c.page, c.quote) }));
-    box.append(sourceLink(item.result, c.page));
+    if (c.hint) box.append(el('p', { className: 'note', textContent: 'Unchecked hint, not evidence:' }));
+    box.append(...quoteView(item, c));
   }
   return box;
 }
 
-function decisionView(item) {
+function decisionView(domain, item) {
   const { result } = item;
   const d = item.decision ?? {};
-  const choice = el('select', {},
-    el('option', { value: '', textContent: 'Choose…' }),
-    // "Unclear" cannot be approved: the founder has to call it.
-    result.verdict !== 'unclear' && el('option', { value: 'approve', textContent: `Approve: ${VERDICT[result.verdict]}` }),
-    el('option', { value: 'fit', textContent: 'I say: fit' }),
-    el('option', { value: 'reject', textContent: 'Reject: not fit' }));
-  choice.value = !d.action ? '' : d.action === 'edit' ? d.verdict : d.action;
-  const reason = el('input', { value: d.reason ?? '', maxLength: 300, placeholder: 'One sentence' });
+  const unclear = result.verdict === 'unclear';
+  const radios = [['approve', unclear ? 'Approve' : `Approve: ${VERDICT[result.verdict]}`], ['edit', 'Edit'], ['reject', 'Reject']].map(([value, text]) => {
+    const input = el('input', { type: 'radio', name: 'decision-' + domain, value, checked: d.action === value, disabled: value === 'approve' && unclear });
+    return el('label', {}, input, el('span', { textContent: text }));
+  });
+  const verdict = el('select', {}, ...[['', 'Choose…'], ['fit', 'Fit'], ['not fit', 'Not fit']].map(([value, textContent]) => el('option', { value, textContent })));
+  verdict.value = d.verdict ?? '';
+  const verdictRow = el('label', {}, 'Your verdict', verdict);
+  const reason = el('input', { value: d.reason ?? '', maxLength: 300 });
+  const reasonLabel = el('span');
   const phrase = el('input', { maxLength: 160, placeholder: 'e.g. physical goods' });
-  const addRule = el('button', { type: 'button', className: 'secondary', textContent: 'Add rule and re-run', onclick: () => rerunWithRule(phrase.value.trim()) });
-  const rule = el('div', { hidden: d.action !== 'reject' }, el('label', {}, 'Turn this into a rule: reject any site that says', phrase), addRule);
-  const save = () => {
-    const v = choice.value;
-    item.decision = !v ? null : v === 'fit' ? { action: 'edit', verdict: 'fit', reason: reason.value } : { action: v, reason: reason.value };
-    $('blockers').replaceChildren();
-    rule.hidden = v !== 'reject';
-    updateStatus();
+  const save = el('input', { type: 'checkbox' });
+  const addRule = el('button', { type: 'button', className: 'secondary', textContent: 'Apply rule and re-run', disabled: true, onclick: () => rerunWithRule(phrase.value.trim()) });
+  const ruleFields = el('div', { hidden: true },
+    el('label', {}, 'Reject any site that says (3 characters or more)', phrase), addRule);
+  const rule = el('div', { className: 'save-rule' }, el('label', { className: 'check' }, save, el('span', { textContent: 'Save as 0-token rule for next run' })), ruleFields);
+  const state = el('p', { className: 'state' });
+  const box = el('fieldset', { className: 'decision' }, el('legend', { textContent: 'Your decision' }),
+    el('div', { className: 'segmented' }, ...radios),
+    unclear && el('p', { className: 'note', textContent: 'Unclear cannot be approved. Edit or reject it.' }),
+    verdictRow, el('label', {}, reasonLabel, reason), rule, state);
+
+  // Shows only the fields this choice needs.
+  const sync = () => {
+    const now = item.decision;
+    const final = now && finalVerdict(result, now);
+    const overrides = Boolean(now) && (now.action === 'reject' || (Boolean(final) && final !== result.verdict));
+    verdictRow.hidden = now?.action !== 'edit';
+    reasonLabel.textContent = overrides ? 'Reason (required, at least 10 characters)' : 'Reason (optional)';
+    // An exclusion rule only makes sense for a company you turn down.
+    rule.hidden = !(overrides && final === 'not fit');
+    const pending = pendingReason(item);
+    state.textContent = pending || `Decided: ${VERDICT[final]}`;
+    box.classList.toggle('done', !pending);
   };
-  choice.onchange = save;
-  reason.oninput = save;
-  return el('div', { className: 'decision' }, el('label', {}, 'Your decision', choice), el('label', {}, 'Why (needed if you disagree with the tool)', reason), rule);
+  box.addEventListener('input', (event) => {
+    if (event.target === save) return void (ruleFields.hidden = !save.checked);
+    if (event.target === phrase) return void (addRule.disabled = phrase.value.trim().length < 3);
+    const action = box.querySelector('input[type=radio]:checked')?.value;
+    item.decision = action ? { action, reason: reason.value, ...(action === 'edit' && { verdict: verdict.value }) } : null;
+    $('blockers').replaceChildren();
+    sync();
+    updateStatus();
+  });
+  sync();
+  return box;
 }
 
-function card(domain, item) {
-  if (!item) return el('li', { className: 'lead' }, el('h3', { textContent: domain }), el('p', { textContent: 'Waiting…' }));
-  const { result, pageText } = item;
-  const li = el('li', { className: 'lead ' + result.verdict.replace(' ', '-') });
-  const pre = el('pre');
-  const source = el('details', {}, el('summary', { textContent: 'Page text the quote came from' }), pre);
-  const show = (page, quote) => {
-    source.open = true;
-    highlight(pre, pageText[page] ?? '', quote);
-  };
-  const guess = session.run.guesses[domain];
+function card(domain, item, error) {
+  if (!item) return el('li', { className: 'lead waiting' }, el('h3', { textContent: domain }), el('p', { className: error ? 'error' : 'note', textContent: error ?? 'Waiting…' }));
+  const { result } = item;
   const t = result.telemetry;
+  const guess = guessOf(domain);
   const free = result.reused || t.short_circuited_by_rule;
-  const origin = t.source_type === 'snapshot' ? (free ? 'Sample / Cached — 0 API calls' : 'saved pages, live model') : result.reused ? 'Reused model answer — 0 tokens' : `${t.source_type} pages`;
-  li.append(el('h3', { textContent: domain }),
-    el('p', {}, el('span', { className: 'tag', textContent: `Tool says: ${VERDICT[result.verdict]}` }), guess ? `. You guessed: ${VERDICT[guess]}` : ''),
-    el('p', { className: 'note', textContent: `${origin} · fetch ${t.fetch_status} · ${t.model_used ?? 'no model'}${t.fallback_triggered ? ' (fallback)' : ''} · ${t.tokens_in} in / ${t.tokens_out} out · ${t.latency_ms} ms · ${t.quotes_verified} verified, ${t.quotes_struck_out} struck${t.short_circuited_by_rule ? ' · skipped by rule' : ''}` }));
-  if (result.verdict === 'unclear' && result.criteria.length) {
-    const open = result.criteria.filter((c) => c.met === 'unknown');
-    li.append(el('p', {}, el('span', { className: 'pill', textContent: `${result.criteria.length - open.length}/${result.criteria.length} criteria verified · ${open.length} missing` }),
-      ` ${open.map((c) => c.text).join('; ')}`));
-  }
+  const origin = t.source_type === 'snapshot' ? (free ? 'Sample / Cached — 0 API calls' : result.status === 'offline' ? 'saved pages, no model answer' : 'saved pages, live model') : result.reused ? 'Reused model answer — 0 tokens' : result.pages[0]?.name === 'pasted' ? 'pasted text' : `${t.source_type} pages`;
+  const verified = result.criteria.filter((c) => c.verified).length;
+  const struck = result.criteria.filter((c) => c.struck).length;
+  const verdictText = result.disqualifier ? 'Not fit · rule' : result.verdict === 'unclear' && result.criteria.length ? `Unclear · ${verified}/${result.criteria.length} criteria verified` : VERDICT[result.verdict];
+
+  const head = el('div', { className: 'lead-head' }, el('h3', { textContent: domain }),
+    el('span', { className: `verdict ${result.verdict.replace(' ', '-')}`, textContent: verdictText }),
+    struck > 0 && el('span', { className: 'verdict struck-count', textContent: `${struck} ${struck === 1 ? 'quote' : 'quotes'} struck` }),
+    guess && el('span', { className: 'guess' + (clashes(result) ? ' clash' : guess === result.verdict ? ' agree' : ''),
+      textContent: `Your guess vs. evidence: ${clashes(result) ? 'Clash' : guess === result.verdict ? 'Agree' : 'Inconclusive'} (you said ${VERDICT[guess].toLowerCase()})` }));
+
+  const main = el('div', { className: 'evidence' });
+  const side = el('div', { className: 'side' });
   if (result.disqualifier) {
-    li.append(el('p', { textContent: `Rejected by your rule, no AI used. ${result.disqualifier.rule}` }), result.disqualifier.quote && el('blockquote', { textContent: result.disqualifier.quote }));
+    const q = result.disqualifier;
+    main.append(el('p', { textContent: `Rejected by your rule, no AI used, 0 tokens. ${q.rule}` }), q.quote && el('blockquote', {}, el('q', { textContent: q.quote })), q.quote && sourceLink(result, q.page) || '');
   }
-  if (result.status === 'offline') li.append(el('p', { className: 'struck', textContent: `No AI answer (${result.notice}). Read the hints and decide yourself.` }));
-  li.append(...result.criteria.map((c) => criterionView(item, c, show)));
-  if (result.doubt) li.append(el('p', {}, el('strong', { textContent: 'Model opinion, not checked: ' }), result.doubt));
-  if (result.criteria.some((c) => c.quote && !c.struck)) li.append(source);
+  if (result.status === 'offline') main.append(el('p', { className: 'error', textContent: `Offline fallback, no AI answer (${result.notice}). Read the hints and decide yourself.` }));
+  if (result.status === 'unreadable') main.append(el('p', { className: 'error', textContent: 'This site could not be read. Paste the page text, or decide yourself.' }));
+  if (result.criteria.length) main.append(el('ul', { className: 'criteria' }, ...result.criteria.map((c) => criterionView(item, c))));
+
+  if (result.doubt) side.append(el('div', { className: 'doubt' }, el('h4', { textContent: 'Why this lead might still fail' }), el('p', { textContent: result.doubt }), el('p', { className: 'fine', textContent: 'Model opinion. Code did not check it.' })));
+  if (result.errors.length) side.append(el('div', { className: 'blocked' }, el('h4', { textContent: 'Pages that could not be read' }), el('p', { textContent: result.errors.join(' · ') })));
   if (result.status === 'unreadable' || result.status === 'offline' || result.errors.length) {
     const box = el('textarea', { rows: 4 });
     const retry = el('button', { type: 'button', className: 'secondary', textContent: 'Check this text instead' });
-    const error = el('p', { className: 'error', role: 'alert' });
+    const failure = el('p', { className: 'error', role: 'alert' });
     retry.onclick = async () => {
+      // An empty box would silently fetch the site again instead.
+      if (!box.value.trim()) return void (failure.textContent = 'Paste the page text first.');
+      const current = session;
+      failure.textContent = '';
       retry.disabled = true;
       try {
         await analyse(domain, box.value);
-        showCard(domain);
+        if (session === current) showCard(domain);
       } catch (e) {
-        error.textContent = e.message;
+        failure.textContent = e.message;
         retry.disabled = false;
       }
     };
-    li.append(el('details', {}, el('summary', { textContent: `Some pages could not be read${result.errors.length ? ': ' + result.errors.join('; ') : ''}` }), el('label', {}, 'Paste the page text', box), retry, error));
+    side.append(el('details', {}, el('summary', { textContent: 'Paste the page text yourself' }), el('label', {}, 'Page text', box), retry, failure));
   }
-  li.append(decisionView(item));
-  return li;
+  side.append(decisionView(domain, item));
+
+  return el('li', { className: 'lead' }, head, el('div', { className: 'lead-body' }, main, side),
+    el('p', { className: 'meta', textContent: `${origin} · fetch ${t.fetch_status} · ${t.model_used ?? 'no model'}${t.fallback_triggered ? ' (fallback)' : ''} · ${t.tokens_in} in / ${t.tokens_out} out · ${t.latency_ms} ms · ${t.quotes_verified} verified, ${t.quotes_struck_out} struck${t.short_circuited_by_rule ? ' · skipped by rule' : ''}` }));
+}
+
+const sampleMode = () => sampleLoaded && !$('live').checked;
+
+// Saved answers only cover the sample as loaded. Anything else may reach the model.
+function sampleUntouched() {
+  const tidy = (text) => text.replace(/\s+/g, ' ').trim();
+  return tidy($('product').value) === SAMPLE.product && lines('criteria').map(tidy).join('\n') === SAMPLE.criteria &&
+    listed().every((d) => SAMPLE.urls.split('\n').includes(d)) && SAMPLE.excluded.split('\n').every((p) => lines('excluded').includes(p));
+}
+
+function updateBar() {
+  const items = session ? [...session.items.values()] : [];
+  const results = items.map((i) => i.result);
+  const calls = results.filter((r) => (r.status === 'assessed' && !r.reused) || r.status === 'offline').length;
+  const saved = !calls && results.every((r) => r.telemetry.source_type === 'snapshot');
+  // While a run is in progress, "0 API calls" is only promised for the untouched sample.
+  const sample = session ? session.run.sample && saved && !session.pasting && (session.untouched || (!session.busy && results.length === session.run.domains.length)) : sampleMode() && sampleUntouched();
+  const maybe = session ? session.run.sample && saved && !session.pasting : sampleMode();
+  $('barMode').textContent = sample ? 'Sample · 0 API calls' : maybe ? 'Sample · may call the model' : session ? `Live · ${calls} model ${calls === 1 ? 'call' : 'calls'}` : 'Live';
+
+  const sum = (k) => results.reduce((n, r) => n + Number(r.telemetry[k]), 0);
+  const skipped = sum('short_circuited_by_rule');
+  $('barSkipped').textContent = `${skipped} ${skipped === 1 ? 'lead' : 'leads'}, 0 tokens`;
+  $('barTokens').textContent = `${(sum('tokens_in') + sum('tokens_out')).toLocaleString('en-US')} used, $0.00 free`;
+
+  const models = [...new Set(results.map((r) => r.telemetry.model_used).filter(Boolean))];
+  const flags = [];
+  if (results.some((r) => r.telemetry.model_used === BACKUP_MODEL || (r.telemetry.fallback_triggered && r.telemetry.model_used))) flags.push(`Backup model used: ${BACKUP_MODEL}`);
+  if (results.some((r) => r.status === 'offline')) flags.push('Offline fallback: no AI');
+  $('barModel').textContent = flags.join(' · ') || models.join(', ') || (results.length ? 'No model needed' : 'Not run yet');
+  $('barModel').classList.toggle('flag', flags.length > 0);
+}
+
+function tick() {
+  if (!session) return void ($('barTime').textContent = '0:00');
+  const s = Math.round((Date.now() - session.started) / 1000);
+  $('barTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
 function updateStatus(message) {
+  clearFiles();
+  const { domains } = session.run;
   const items = [...session.items.values()];
-  const done = items.filter((i) => i.decision).length;
-  const seconds = Math.round((Date.now() - session.started) / 1000);
-  $('status').textContent = message ?? `${items.length} of ${session.run.domains.length} checked, ${done} decided. ${Math.floor(seconds / 60)} min ${seconds % 60} s so far.`;
-  const t = items.map((i) => i.result.telemetry);
-  const sum = (k) => t.reduce((n, x) => n + Number(x[k]), 0);
-  const calls = items.filter((i) => i.result.status === 'assessed' && !i.result.reused).length;
-  $('hud').textContent = `Frugality: ${calls} model calls · ${sum('tokens_in')} tokens in, ${sum('tokens_out')} out · ${sum('short_circuited_by_rule')} skipped by rule · ${t.filter((x) => x.source_type !== 'live').length} from saved or cached pages · ${sum('quotes_verified')} quotes verified, ${sum('quotes_struck_out')} struck`;
+  const pending = domains.filter((d) => pendingReason(session.items.get(d))).length;
+  $('status').textContent = message ?? `${items.length} of ${domains.length} companies checked.`;
+  $('lock').textContent = pending ? `Locked — ${pending} of ${domains.length} leads pending decision` : `Unlocked — all ${domains.length} leads decided`;
+  $('exportBar').classList.toggle('open', !pending);
+  $('export').disabled = pending > 0 || session.busy;
+  if (!session.busy) setStep(pending ? 2 : 3);
+  renderRules();
+  updateBar();
+}
+
+function renderRules() {
+  const results = [...session.items.values()].map((i) => i.result);
+  const rules = lines('excluded');
+  $('rules').replaceChildren(...rules.map((phrase) => {
+    const n = results.filter((r) => r.disqualifier?.rule === `Mentions "${phrase}"`).length;
+    return el('li', {}, el('q', { textContent: phrase }), el('span', { textContent: `${n} skipped` }), session.added.has(phrase) && el('strong', { textContent: 'added in review' }));
+  }));
+  if (!rules.length) $('rules').append(el('li', { textContent: 'None yet. Reject a lead to add one.' }));
 }
 
 // Only the changed card is rebuilt, so typing in another card is never interrupted.
-function showCard(domain) {
-  const fresh = card(domain, session.items.get(domain));
+function showCard(domain, error) {
+  const fresh = card(domain, session.items.get(domain), error);
   const old = [...$('leads').children].find((li) => li.dataset.domain === domain);
   fresh.dataset.domain = domain;
   if (old) old.replaceWith(fresh);
@@ -201,83 +357,179 @@ function sortCards() {
   $('leads').append(...[...$('leads').children].sort((a, b) => rank(a) - rank(b)));
 }
 
-async function run(guesses, earlier = new Map()) {
-  $('formError').textContent = '';
+async function run(guesses, earlier) {
+  const rerun = Boolean(earlier);
+  const errorBox = rerun ? $('blockers') : $('blindError');
+  errorBox.replaceChildren();
   $('go').disabled = true;
+  // Same test as lib/api.js: a mistyped key would fail every company with no way to retry.
+  const key = $('apiKey').value.trim();
+  if (key && !/^gsk_[A-Za-z0-9]{20,100}$/.test(key)) {
+    const message = 'That does not look like a Groq key. Fix or clear it in the top bar.';
+    errorBox.replaceChildren(rerun ? el('li', { textContent: message }) : message);
+    $('go').disabled = false;
+    return;
+  }
+  const previous = session;
+  const untouched = sampleUntouched();
   const profile = { product: $('product').value, criteria: lines('criteria'), excludedPhrases: lines('excluded') };
   try {
-    const { status, json } = await post('/api/start', { urls: lines('urls'), profile, guesses, sample: sampleLoaded && !$('live').checked });
+    const { status, json } = await post('/api/start', { urls: lines('urls'), profile, guesses, sample: sampleMode() });
     if (status !== 200) throw new Error(json.error);
-    session = { ...json, items: new Map(), started: Date.now() };
+    // "Start again" during a re-run must not bring the old review back.
+    if (rerun && session !== previous) return;
+    session = { ...json, items: new Map(), busy: true, untouched, pasting: 0, started: rerun ? session.started : Date.now(), added: rerun ? session.added : new Set() };
   } catch (e) {
-    $('formError').textContent = e.message;
+    errorBox.replaceChildren(rerun ? el('li', { textContent: e.message }) : e.message);
     $('go').disabled = false;
     return;
   }
   const current = session;
-  $('setup').hidden = true;
-  $('review').hidden = false;
-  $('export').disabled = true;
   $('leads').replaceChildren();
-  current.run.domains.forEach(showCard);
-  const failed = [];
+  if (!rerun) showView('review');
+  current.run.domains.forEach((d) => showCard(d));
+  const failed = new Map();
   for (const domain of current.run.domains) {
     updateStatus(`Checking ${domain}…`);
     try {
       await analyse(domain);
       // A decision carries over only if the tool's verdict did not change.
-      const before = earlier.get(domain);
+      const before = earlier?.get(domain);
       const now = current.items.get(domain);
       if (before && now?.result.verdict === before.result.verdict) now.decision = before.decision;
     } catch (e) {
-      failed.push(`${domain}: ${e.message}`);
+      failed.set(domain, e.message);
     }
     if (session !== current) return;
-    showCard(domain);
+    showCard(domain, failed.get(domain));
   }
+  current.busy = false;
   sortCards();
-  updateStatus();
-  $('export').disabled = false;
-  $('blockers').replaceChildren(...failed.map((f) => el('li', { textContent: f })));
+  updateStatus(rerun ? `Re-run finished. ${[...current.items.values()].filter((i) => i.result.disqualifier).length} companies skipped by rule at 0 tokens.` : undefined);
+  $('blockers').replaceChildren(...[...failed].map(([d, m]) => el('li', { textContent: `${d}: ${m}` })));
 }
 
-function rerunWithRule(phrase) {
+async function rerunWithRule(phrase) {
   if (phrase.length < 3) return;
-  $('excluded').value = [...lines('excluded'), phrase].join('\n');
-  run(session.run.guesses, session.items);
+  if (!lines('excluded').includes(phrase)) {
+    // The server keeps only the first 10 phrases, so an 11th would be silently ignored.
+    if (lines('excluded').length >= 10) return void $('blockers').replaceChildren(el('li', { textContent: 'There are already 10 rules. Remove one in step 1 to add another.' }));
+    $('excluded').value = [...lines('excluded'), phrase].join('\n');
+  }
+  session.added.add(phrase);
+  renderRules();
+  await run(session.run.guesses, session.items);
+  $('rules').scrollIntoView({ block: 'center' });
+}
+
+// Page and model text is data: flatten it and escape what Markdown or HTML would act on.
+const md = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().replace(/[\\`*_[\]<>#|~&@]/g, '\\$&')
+  .replace(/:(?=\/\/)/g, '\\:').replace(/(www)\./gi, '$1\\.');
+
+function auditTrail(run, results) {
+  const out = ['# LeadCheck audit trail', '',
+    `- Run: ${md(run.id)}`, `- Started: ${md(run.startedAt)}`, `- Exported: ${new Date().toISOString()}`, `- Mode: ${md($('barMode').textContent)}`,
+    `- Product: ${md(run.profile.product)}`, '', '## Criteria', '', ...run.profile.criteria.map((c, i) => `${i + 1}. ${md(c)}`),
+    '', '## Active rules', '', ...(run.profile.excludedPhrases.length ? run.profile.excludedPhrases.map((p) => `- ${md(p)}`) : ['- none'])];
+  const link = (result, page) => (pageUrl(result, page) ? `<${pageUrl(result, page).replace(/[<>\s]/g, encodeURIComponent)}>` : `${md(page)} text`);
+  for (const domain of run.domains) {
+    const { result, decision } = results.find((r) => r.result.domain === domain);
+    const guess = run.guesses[domain];
+    out.push('', `## ${md(domain)}`, '',
+      `- Your verdict: **${VERDICT[finalVerdict(result, decision)]}** (${decision.action})`,
+      `- Your reason: ${md(decision.reason) || 'none given'}`,
+      `- Tool verdict: ${VERDICT[result.verdict]}`,
+      `- Your guess before the AI: ${guess ? `${VERDICT[guess]} (${result.verdict === 'unclear' ? 'inconclusive' : guess === result.verdict ? 'agree' : 'clash'})` : 'not asked'}`);
+    if (result.disqualifier) out.push(`- Skipped by rule: ${md(result.disqualifier.rule)}`, `  - Quote: ${md(result.disqualifier.quote)}`, `  - Source: ${link(result, result.disqualifier.page)}`);
+    if (result.status === 'offline') out.push(`- No AI answer: ${md(result.notice)}`);
+    for (const c of result.criteria) {
+      out.push(`- Criterion: ${md(c.text)}`, `  - Answer: ${c.met}`);
+      if (c.struck) out.push(`  - ${STRUCK[c.struckReason] ?? 'Struck'}: ~~${md(c.quote)}~~`);
+      else if (c.verified) out.push(`  - Verified quote: "${md(c.quote)}"`, `  - Source: ${link(result, c.page)}`);
+      else if (c.quote) out.push(`  - Unchecked hint: "${md(c.quote)}"`);
+    }
+    if (result.doubt) out.push(`- Why this lead might still fail (model opinion, unchecked): ${md(result.doubt)}`);
+    if (result.errors.length) out.push(`- Unreadable pages: ${result.errors.map(md).join('; ')}`);
+    out.push(`- Telemetry: ${Object.entries(result.telemetry).map(([k, v]) => `${k}=${md(v ?? 'none')}`).join(', ')}`);
+  }
+  return out.join('\n') + '\n';
+}
+
+// The links stay on screen: browsers often block the second of two automatic downloads.
+function fileLink(name, type, text, label) {
+  return el('a', { href: URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` })), download: name, textContent: label });
+}
+
+// A changed review makes the last files stale.
+function clearFiles() {
+  for (const a of $('files').querySelectorAll('a')) URL.revokeObjectURL(a.href);
+  $('files').replaceChildren();
 }
 
 $('setup').addEventListener('submit', (event) => {
   event.preventDefault();
-  run(Object.fromEntries([...$('guesses').querySelectorAll('input:checked')].map((i) => [i.dataset.domain, i.value])));
+  const problem = !lines('criteria').length ? 'Add at least one thing a good customer must have' : !listed().length ? 'Add at least one company website' : '';
+  $('formError').textContent = problem;
+  if (problem) return;
+  renderGuesses();
+  $('blindError').textContent = '';
+  $('go').disabled = false;
+  showView('blind');
 });
 
+$('blind').addEventListener('submit', (event) => {
+  event.preventDefault();
+  run(pickedGuesses());
+});
+
+$('back').addEventListener('click', () => showView('setup'));
+$('blind').addEventListener('change', () => $('blindError').replaceChildren());
+
 $('export').addEventListener('click', async () => {
+  const { run: started, signature } = session;
   const results = [...session.items.values()].map(({ result, signature, decision }) => ({ result, signature, decision }));
-  const { status, json } = await post('/api/export', { run: session.run, signature: session.signature, results });
+  let status, json;
+  try {
+    ({ status, json } = await post('/api/export', { run: started, signature, results }));
+  } catch {
+    json = { error: 'Could not reach the server. Nothing was exported.' };
+  }
+  // The review changed or was discarded while waiting: these files would be stale.
+  if (session?.run !== started || results.some((r) => session.items.get(r.result.domain)?.decision !== r.decision)) return;
   const messages = status === 200 ? [] : [json.error, ...(json.blockers ?? [])];
   $('blockers').replaceChildren(...messages.map((m) => el('li', { textContent: m })));
   if (status !== 200) return;
-  const url = URL.createObjectURL(new Blob(['﻿' + json.csv], { type: 'text/csv;charset=utf-8' }));
-  el('a', { href: url, download: 'leadcheck.csv' }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  clearFiles();
+  const csv = fileLink('leadcheck.csv', 'text/csv', '﻿' + json.csv, 'Save CSV');
+  $('files').replaceChildren(el('span', { textContent: 'Files ready:' }), csv, fileLink('leadcheck-audit-trail.md', 'text/markdown', auditTrail(started, results), 'Save audit trail (.md)'));
+  csv.click();
 });
 
 $('restart').addEventListener('click', () => {
   if (!confirm('Discard this review and start again?')) return;
   session = null;
-  $('review').hidden = true;
-  $('setup').hidden = false;
-  $('go').disabled = false;
+  $('guesses').replaceChildren();
   $('blockers').replaceChildren();
+  showView('setup');
+  updateBar();
+  tick();
 });
 
 $('sample').addEventListener('click', () => {
   for (const [id, value] of Object.entries(SAMPLE)) $(id).value = value;
   sampleLoaded = true;
   $('liveRow').hidden = false;
-  renderGuesses();
+  $('formError').textContent = '';
+  $('sampleNote').textContent = `Sample loaded: ${listed().length} companies, saved answers. Continue to the blind call.`;
+  updateBar();
+  const next = $('setup').querySelector('[type=submit]');
+  next.focus({ preventScroll: true });
+  // A visible glide, not a jump: on a phone the button is far below this one.
+  next.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 });
 
-$('urls').addEventListener('input', renderGuesses);
+$('live').addEventListener('change', updateBar);
+$('setup').addEventListener('input', updateBar);
+setInterval(tick, 1000);
 window.addEventListener('beforeunload', (e) => session && e.preventDefault());
+updateBar();

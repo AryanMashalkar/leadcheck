@@ -7,41 +7,92 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>LeadCheck</h1>
-    <p>Which companies on your list are worth contacting? The AI quotes their own pages, code checks every quote, and you decide.</p>
-  </header>
-  <main>
-    <form id="setup" novalidate>
-      <h2>1. Your customer and your list</h2>
-      <label>What you sell <input id="product" maxlength="300"></label>
-      <label>A good customer must (one per line, up to 6) <textarea id="criteria" rows="4"></textarea></label>
-      <label>Reject if their site says (one phrase per line) <textarea id="excluded" rows="2"></textarea></label>
-      <label>Company websites (one per line, up to 20) <textarea id="urls" rows="6"></textarea></label>
-      <fieldset id="guesses" hidden>
-        <legend>2. Guess first, before the AI answers</legend>
-      </fieldset>
-      <label id="liveRow" hidden><input type="checkbox" id="live"> Re-run live on Groq (uses the shared free quota). Unticked: saved pages and saved model answers, 0 API calls.</label>
-      <details>
-        <summary>Use your own free Groq key (optional)</summary>
+  <header class="bar">
+    <div class="wrap">
+      <span class="brand">LeadCheck</span>
+      <dl>
+        <div class="mode"><dt>Mode</dt><dd id="barMode">Live</dd></div>
+        <div><dt>Rule-skipped</dt><dd id="barSkipped">0 leads, 0 tokens</dd></div>
+        <div class="wide"><dt>Model</dt><dd id="barModel">Not run yet</dd></div>
+        <div><dt>Tokens</dt><dd id="barTokens">0 used, $0.00 free</dd></div>
+        <div class="time"><dt>Elapsed</dt><dd id="barTime">0:00</dd></div>
+      </dl>
+      <details class="key">
+        <summary>Use your own free Groq key</summary>
         <label>Groq API key, sent with each check and not stored <input id="apiKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
       </details>
-      <div class="row">
-        <button type="submit" id="go">Check companies</button>
-        <button type="button" id="sample" class="secondary">Load sample</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="intro">
+      <div id="pitch">
+        <div>
+          <h1>Check your lead list against each company's own website.</h1>
+          <p class="lede">AI quotes their pages. Code checks every quote. You decide every lead before anything exports.</p>
+        </div>
+        <figure class="specimen">
+          <figcaption>Two checks from the sample run</figcaption>
+          <p><span class="answer yes">Verified</span> <span><strong>calendly.com</strong> <q>Use Calendly for free</q></span></p>
+          <p><span class="answer struck">Struck</span> <span><strong>basecamp.com</strong> <s>project management platform</s> <span class="tag">wrong chunk</span></span></p>
+        </figure>
+      </div>
+      <ol class="steps" id="steps">
+        <li aria-current="step">Profile and list</li>
+        <li>Blind call</li>
+        <li>Evidence board</li>
+        <li>Export</li>
+      </ol>
+    </div>
+
+    <form id="setup" class="panel" novalidate>
+      <div class="panel-head">
+        <h2>Your customer and your list</h2>
+        <button type="button" id="sample" class="sample">Load sample (0 API calls)</button>
+      </div>
+      <div class="columns">
+        <div>
+          <label>What you sell <input id="product" maxlength="300"></label>
+          <label>A good customer must (one per line, up to 6) <textarea id="criteria" rows="5"></textarea></label>
+          <label>Reject if their site says (one phrase per line, costs 0 tokens) <textarea id="excluded" rows="3"></textarea></label>
+        </div>
+        <div>
+          <label>Company websites (one per line, up to 20) <textarea id="urls" rows="9"></textarea></label>
+          <p class="note">Enter company websites only, not people. Page text is sent to a free model provider (Groq).</p>
+          <label id="liveRow" class="check" hidden><input type="checkbox" id="live"> <span>Re-run live on Groq (uses the shared free quota). Unticked: saved pages and answers, 0 API calls while the sample product, criteria, rules and companies stay as loaded. Edits or pasted text can call the model.</span></label>
+        </div>
       </div>
       <p id="formError" class="error" role="alert"></p>
-      <p class="note">Enter company websites only, not people. Page text is sent to a free model provider (Groq).</p>
+      <div class="actions"><button type="submit">Continue to blind call</button><p id="sampleNote" class="note" role="status"></p></div>
+    </form>
+
+    <form id="blind" class="panel narrow" novalidate hidden>
+      <h2 tabindex="-1">Blind call: guess before you see the evidence</h2>
+      <p class="note">Your guess is locked into the run. The board then shows where the evidence agrees or clashes with it.</p>
+      <div id="guesses"></div>
+      <p id="blindError" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="submit" id="go">Reveal evidence board</button>
+        <button type="button" id="back" class="secondary">Back</button>
+      </div>
     </form>
 
     <section id="review" hidden>
-      <h2>3. Review every company</h2>
-      <p id="status" role="status" aria-live="polite"></p>
-      <p id="hud" class="note"></p>
-      <ol id="leads"></ol>
-      <div class="export">
-        <button type="button" id="export">Export reviewed list (CSV)</button>
+      <div class="panel-head">
+        <h2 tabindex="-1">Evidence board</h2>
         <button type="button" id="restart" class="secondary">Start again</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p class="note">Riskiest first: struck quotes, unreadable sites, clashes with your guess, unclear, then clean results.</p>
+      <div class="rules">
+        <h3>Active rules</h3>
+        <ul id="rules"></ul>
+      </div>
+      <ol id="leads"></ol>
+      <div class="export" id="exportBar">
+        <p id="lock" role="status"></p>
+        <button type="button" id="export" disabled>Download <span class="long">CSV and audit trail</span></button>
+        <p id="files"></p>
         <ul id="blockers" class="error" role="alert"></ul>
       </div>
     </section>

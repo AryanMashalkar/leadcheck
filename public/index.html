@@ -129,8 +129,9 @@
     </section>
   </main>
   <dialog id="proof" aria-labelledby="proofTitle">
-    <h2 id="proofTitle">20-company blind test</h2>
-    <p class="note">Labels written before the run. One labeller, 20 companies: a small sample, and the same person labelled and decided. Reproduce: <code>node scripts/score.mjs</code></p>
+    <h2 id="proofTitle">Proof: blind test and crossover study</h2>
+    <p class="note">Hand labels were written before any run. One labeller, small samples. Reproduce: <code>node scripts/score.mjs</code> (see README).</p>
+    <h3>20-company blind test</h3>
     <table>
       <tr><th scope="row">Tool verdict matched the label</th><td>13/20</td></tr>
       <tr><th scope="row">False-confident errors (tool said the opposite)</th><td>0/20</td></tr>
@@ -138,7 +139,22 @@
       <tr><th scope="row">Quotes verified / struck by code</th><td>49 / 1 (gong.io)</td></tr>
       <tr><th scope="row">Tokens · model calls · fallbacks</th><td>36,621 · 18 · 8</td></tr>
       <tr><th scope="row">Cost</th><td>€0.00</td></tr>
-      <tr class="pending"><th scope="row">Independent A/B timed study (by hand vs LeadCheck)</th><td>pending: __ min vs __ min per lead</td></tr>
+    </table>
+    <h3>2-person crossover A/B (10 companies)</h3>
+    <table>
+      <tr><th scope="row">By hand: accuracy · time</th><td>5/10 (50%) · 7:50 (47.0 s/lead)</td></tr>
+      <tr><th scope="row">LeadCheck tool alone: match · opposite · unclear</th><td>8/10 · 0/10 · 2/10</td></tr>
+      <tr><th scope="row">LeadCheck + human final</th><td>9/10 (90%), +40 points</td></tr>
+      <tr><th scope="row">Quotes verified / struck</th><td>29 / 3</td></tr>
+      <tr><th scope="row">Tokens · fallbacks · cost</th><td>20,648 · 2 · €0.00</td></tr>
+      <tr><th scope="row">Tester 1 time, tool run</th><td>0:38 app / 1:20 wall (vs 5:50 by hand, other set)</td></tr>
+      <tr class="pending"><th scope="row">Tester 2 time, tool run</th><td>not logged (0:32 automated checks)</td></tr>
+    </table>
+    <h3>30 evaluations pooled</h3>
+    <table>
+      <tr><th scope="row">Tool match · opposite · unclear</th><td>21/30 · 0/30 · 9/30</td></tr>
+      <tr><th scope="row">Quotes verified / struck</th><td>78 / 4</td></tr>
+      <tr><th scope="row">Tokens · fallbacks · cost</th><td>57,269 · 10 · €0.00</td></tr>
     </table>
     <form method="dialog"><button>Close</button></form>
   </dialog>

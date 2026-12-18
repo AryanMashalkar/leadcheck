@@ -345,6 +345,15 @@ function focusUndecided() {
   input?.focus({ preventScroll: true });
 }
 $('next').addEventListener('click', focusUndecided);
+$('proofBtn').addEventListener('click', () => $('proof').showModal());
+$('copyRecap').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('recapText').textContent);
+    $('copyRecap').textContent = 'Copied';
+  } catch {
+    $('copyRecap').textContent = 'Select the line and copy';
+  }
+});
 
 function renderRules() {
   const results = [...session.items.values()].map((i) => i.result);
@@ -441,9 +450,16 @@ async function rerunWithRule(phrase) {
 const md = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().replace(/[\\`*_[\]<>#|~&@]/g, '\\$&')
   .replace(/:(?=\/\/)/g, '\\:').replace(/(www)\./gi, '$1\\.');
 
-function auditTrail(run, results) {
+function recapLine(results) {
+  const t = results.map((r) => r.result.telemetry);
+  const sum = (k) => t.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+  const s = Math.max(1, Math.round((Date.now() - session.started) / 1000));
+  return `${results.length} leads decided in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} (${(s / results.length).toFixed(1)}s/lead, checks included) · ${(sum('tokens_in') + sum('tokens_out')).toLocaleString('en-US')} tokens (€0.00) · ${sum('quotes_verified')} verified, ${sum('quotes_struck_out')} struck`;
+}
+
+function auditTrail(run, results, recap) {
   const out = ['# LeadCheck audit trail', '',
-    `- Run: ${md(run.id)}`, `- Started: ${md(run.startedAt)}`, `- Exported: ${new Date().toISOString()}`, `- Mode: ${md($('barMode').textContent)}`,
+    `- Run: ${md(run.id)}`, `- Started: ${md(run.startedAt)}`, `- Exported: ${new Date().toISOString()}`, `- Mode: ${md($('barMode').textContent)}`, `- Recap: ${recap}`,
     `- Product: ${md(run.profile.product)}`, '', '## Criteria', '', ...run.profile.criteria.map((c, i) => `${i + 1}. ${md(c)}`),
     '', '## Active rules', '', ...(run.profile.excludedPhrases.length ? run.profile.excludedPhrases.map((p) => `- ${md(p)}`) : ['- none'])];
   const link = (result, page) => (pageUrl(result, page) ? `<${pageUrl(result, page).replace(/[<>\s]/g, encodeURIComponent)}>` : `${md(page)} text`);
@@ -479,6 +495,8 @@ function fileLink(name, type, text, label) {
 function clearFiles() {
   for (const a of $('files').querySelectorAll('a')) URL.revokeObjectURL(a.href);
   $('files').replaceChildren();
+  $('recap').hidden = true;
+  $('copyRecap').textContent = 'Copy';
 }
 
 $('setup').addEventListener('submit', (event) => {
@@ -515,8 +533,11 @@ $('export').addEventListener('click', async () => {
   $('blockers').replaceChildren(...messages.map((m) => el('li', { textContent: m })));
   if (status !== 200) return;
   clearFiles();
+  const recap = recapLine(results);
+  $('recapText').textContent = recap;
+  $('recap').hidden = false;
   const csv = fileLink('leadcheck.csv', 'text/csv', '﻿' + json.csv, 'Save CSV');
-  $('files').replaceChildren(el('span', { textContent: 'Files ready:' }), csv, fileLink('leadcheck-audit-trail.md', 'text/markdown', auditTrail(started, results), 'Save audit trail (.md)'));
+  $('files').replaceChildren(el('span', { textContent: 'Files ready:' }), csv, fileLink('leadcheck-audit-trail.md', 'text/markdown', auditTrail(started, results, recap), 'Save audit trail (.md)'));
   csv.click();
 });
 

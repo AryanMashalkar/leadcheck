@@ -45,6 +45,9 @@ export function score(labelRows, resultRows) {
     humanChangedTool: n((r) => r.your_verdict !== r.tool_verdict),
     humanOverrodeWithReason: n((r) => r.your_reason.trim().length >= 10),
     guessed: n((r) => r.your_guess_before_ai),
+    tokens: sum('tokens_in') + sum('tokens_out'),
+    guessMatched: [...companies.values()].filter((r) => r.your_guess_before_ai && r.your_guess_before_ai === label(r)).map((r) => r.company),
+    guessClashed: [...companies.values()].filter((r) => r.your_guess_before_ai && r.your_guess_before_ai !== label(r)).map((r) => r.company),
     guessMatchesLabel: n((r) => r.your_guess_before_ai && r.your_guess_before_ai === label(r)),
     quotesVerified: sum('quotes_verified'), quotesStruck: sum('quotes_struck_out'),
     ruleSkipped: n((r) => r.short_circuited_by_rule === 'true'),
@@ -63,6 +66,8 @@ Tool said unclear (human decides):      ${of(s.toolUnclear)}
 Final verdict after human step matched: ${of(s.finalMatchesLabel)}
 Human changed the tool's verdict:       ${of(s.humanChangedTool)}  (with a written reason: ${s.humanOverrodeWithReason})
 Your blind guess matched the label:     ${s.guessMatchesLabel} of ${s.guessed} guessed
+Blind guess matched: ${s.guessMatched.join(', ') || 'none'}. Clashed with the label: ${s.guessClashed.join(', ') || 'none'}.
+Tokens used: ${s.tokens.toLocaleString('en-US')} (cost €0.00, free models)
 Quotes verified by code: ${s.quotesVerified}, struck out: ${s.quotesStruck}, leads skipped by rule: ${s.ruleSkipped}
 Not matching the label before the human step: ${s.wrong.join('; ') || 'none'}
 Note: one labeller, ${s.labelled} companies. The final-verdict line is not an independent accuracy: the same person labelled and decided.`);

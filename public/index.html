@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LeadCheck: check your lead list, with proof</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,6 +21,7 @@
         <div><dt>Tokens</dt><dd id="barTokens">0 used, $0.00 free</dd></div>
         <div class="time"><dt>Elapsed</dt><dd id="barTime">0:00</dd></div>
       </dl>
+      <button type="button" id="proofBtn" class="proof-btn">20-Company Proof</button>
       <details class="key">
         <summary>Use your own free Groq key</summary>
         <label>Groq API key, sent with each check and not stored <input id="apiKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
@@ -49,7 +53,8 @@
     <form id="setup" class="panel" novalidate>
       <div class="panel-head">
         <h2>Your customer and your list</h2>
-        <button type="button" id="sample" class="sample">Load sample (0 API calls)</button>
+        <div class="sample-wrap"><button type="button" id="sample" class="sample">Load sample (0 API calls)</button>
+        <p class="tour">Judge quick tour: Load sample, Continue, guess 2, Reveal, decide each lead, Download. No key needed.</p></div>
       </div>
       <div class="columns">
         <div>
@@ -94,11 +99,26 @@
         <p id="lock" role="status"></p>
         <button type="button" class="secondary" id="next" hidden>Go to next undecided lead</button>
         <button type="button" id="export" disabled>Download <span class="long">CSV and audit trail</span></button>
+        <p id="recap" class="recap" hidden><code id="recapText"></code> <button type="button" id="copyRecap" class="secondary">Copy</button></p>
         <p id="files"></p>
         <ul id="blockers" class="error" role="alert"></ul>
       </div>
     </section>
   </main>
+  <dialog id="proof" aria-labelledby="proofTitle">
+    <h2 id="proofTitle">20-company blind test</h2>
+    <p class="note">Labels written before the run. One labeller, 20 companies: a small sample. Reproduce: <code>node scripts/score.mjs</code></p>
+    <table>
+      <tr><th scope="row">Tool verdict matched the label</th><td>13/20</td></tr>
+      <tr><th scope="row">False-confident errors (tool said the opposite)</th><td>0/20</td></tr>
+      <tr><th scope="row">Said unclear, human decided</th><td>7/20</td></tr>
+      <tr><th scope="row">Quotes verified / struck by code</th><td>49 / 1</td></tr>
+      <tr><th scope="row">Tokens used</th><td>36,621</td></tr>
+      <tr><th scope="row">Cost</th><td>€0.00</td></tr>
+      <tr class="pending"><th scope="row">Independent A/B timed study (by hand vs LeadCheck)</th><td>pending: __ min vs __ min per lead</td></tr>
+    </table>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,31 @@
+company,q1_sells_b2b_software,q2_public_api_docs,q3_transparent_pricing,q4_self_serve_or_free,q5_sells_uptime_monitoring,label,date_finished
+servicenow.com,Yes,Yes,No,Uncertain,No,Enterprise Sales-Led B2B,2026-12-18
+workday.com,Yes,Yes,No,No,No,Enterprise Sales-Led B2B,2026-12-18
+sap.com,Yes,Yes,No,Uncertain,No,Enterprise Sales-Led B2B,2026-12-18
+salesforce.com,Yes,Yes,Uncertain,Yes,No,Hybrid Enterprise / PLG B2B,2026-12-18
+accenture.com,No,No,No,No,No,IT Consulting / Services,2026-12-18
+deloitte.com,No,No,No,No,No,IT Consulting / Services,2026-12-18
+thoughtworks.com,Uncertain,No,No,No,No,IT Consulting / Services,2026-12-18
+notion.so,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+figma.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+mailchimp.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+squarespace.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+wix.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+shopify.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+hubspot.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+airtable.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+zendesk.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+intercom.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+twilio.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+retool.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+zapier.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+mongodb.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+datadoghq.com,Yes,Yes,Yes,Yes,Yes,PLG B2B SaaS (Monitoring),2026-12-18
+stripe.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+vercel.com,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+linear.app,Yes,Yes,Yes,Yes,No,PLG / Self-Serve B2B SaaS,2026-12-18
+pagerduty.com,Yes,Yes,Yes,Yes,Uncertain,PLG B2B SaaS (Incident/Monitoring),2026-12-18
+betterstack.com,Yes,Yes,Yes,Yes,Yes,PLG B2B SaaS (Monitoring),2026-12-18
+duolingo.com,Yes,No,Yes,Yes,No,B2C with Self-Serve B2B,2026-12-18
+spotify.com,Uncertain,Yes,Uncertain,Yes,No,B2C / Ad-Tech Hybrid,2026-12-18
+airbnb.com,No,Uncertain,Uncertain,Yes,No,B2C Marketplace,2026-12-18

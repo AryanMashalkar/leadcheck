@@ -75,12 +75,13 @@ for (let i = 0; i < labels.length; i += 10) {
 }
 writeFileSync(outPath, rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n') + '\n');
 
-const body = rows.slice(1);
+const all = rows.slice(1);
+const body = all.filter((r) => ['fit', 'not fit', 'unclear'].includes(r[1])); // disputed labels are reported separately
 const n = body.length;
 const right = (i) => body.filter((r) => r[i] === r[1]).length;
 const opposite = (i) => body.filter((r) => ['fit', 'not fit'].includes(r[1]) && ['fit', 'not fit'].includes(r[i]) && r[i] !== r[1]).length;
 const unreadable = body.filter((r) => r[2] === 'page_unreadable').length;
-console.log(`Hard set, ${n} companies, same pages for both arms.
+console.log(`Hard set, ${n} companies scored (${all.length - n} disputed, not scored), same pages for both arms.
 A raw model, no checks:  ${right(2)}/${n} match the label, ${opposite(2)} confidently opposite, ${unreadable} unreadable; ${body.filter((r) => r[3] === 'no').length} of its quotes are NOT on the page
 B LeadCheck tool alone:  ${right(4)}/${n} match the label, ${opposite(4)} confidently opposite, ${body.filter((r) => r[4] === 'unclear').length} left unclear; quotes verified ${body.reduce((s, r) => s + Number(r[6]), 0)}, struck ${body.reduce((s, r) => s + Number(r[7]), 0)}
 Written to ${outPath}. Run node scripts/order-proof.mjs <labels> ${outPath} after committing it.`);

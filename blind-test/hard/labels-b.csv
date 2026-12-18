@@ -1,0 +1,31 @@
+company,q1_sells_b2b_software,q2_public_api_docs,q3_transparent_pricing,q4_self_serve_or_free,q5_sells_uptime_monitoring,label,date_finished
+servicenow.com,yes,yes,no,cannot tell,no,not fit,2026-12-18
+workday.com,yes,yes,no,no,no,not fit,2026-12-18
+sap.com,yes,yes,no,cannot tell,no,not fit,2026-12-18
+salesforce.com,yes,yes,cannot tell,yes,no,unclear,2026-12-18
+accenture.com,no,no,no,no,no,not fit,2026-12-18
+deloitte.com,no,no,no,no,no,not fit,2026-12-18
+thoughtworks.com,cannot tell,no,no,no,no,not fit,2026-12-18
+notion.so,yes,yes,yes,yes,no,fit,2026-12-18
+figma.com,yes,yes,yes,yes,no,fit,2026-12-18
+mailchimp.com,yes,yes,yes,yes,no,fit,2026-12-18
+squarespace.com,yes,yes,yes,yes,no,fit,2026-12-18
+wix.com,yes,yes,yes,yes,no,fit,2026-12-18
+shopify.com,yes,yes,yes,yes,no,fit,2026-12-18
+hubspot.com,yes,yes,yes,yes,no,fit,2026-12-18
+airtable.com,yes,yes,yes,yes,no,fit,2026-12-18
+zendesk.com,yes,yes,yes,yes,no,fit,2026-12-18
+intercom.com,yes,yes,yes,yes,no,fit,2026-12-18
+twilio.com,yes,yes,yes,yes,no,fit,2026-12-18
+retool.com,yes,yes,yes,yes,no,fit,2026-12-18
+zapier.com,yes,yes,yes,yes,no,fit,2026-12-18
+mongodb.com,yes,yes,yes,yes,no,fit,2026-12-18
+datadoghq.com,yes,yes,yes,yes,yes,not fit,2026-12-18
+stripe.com,yes,yes,yes,yes,no,fit,2026-12-18
+vercel.com,yes,yes,yes,yes,no,fit,2026-12-18
+linear.app,yes,yes,yes,yes,no,fit,2026-12-18
+pagerduty.com,yes,yes,yes,yes,cannot tell,unclear,2026-12-18
+betterstack.com,yes,yes,yes,yes,yes,not fit,2026-12-18
+duolingo.com,yes,no,yes,yes,no,not fit,2026-12-18
+spotify.com,cannot tell,yes,cannot tell,yes,no,unclear,2026-12-18
+airbnb.com,no,cannot tell,cannot tell,yes,no,not fit,2026-12-18

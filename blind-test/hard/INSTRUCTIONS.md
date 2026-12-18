@@ -39,3 +39,8 @@ Both arms' match rate against the adjudicated labels, confident errors, "unclear
 
 ## Why these 30
 Selected by us before any run, to be borderline: sales-led enterprise SaaS that still has public APIs (4), consulting firms (3), prosumer and SMB software with mixed pricing (10), developer infrastructure with mixed pricing (8), direct competitors that trigger the exclusion rule (2), and consumer brands with large engineering teams (3). Two entries (`pagerduty.com`, `betterstack.com`) are there to test the rule.
+
+## What was actually done (recorded 18 Dec 2026, before any run)
+- Labeller A filled the template. Labeller B filled the same columns but wrote a category description in the `label` column and used "Uncertain" where this protocol says "cannot tell". Their unedited files are in `raw/`.
+- `labels-a.csv` and `labels-b.csv` are the same answers, lower-cased, with "Uncertain" read as "cannot tell", and `label` **derived by the rule above** from each labeller's five answers. No answer was changed.
+- **Adjudication rule, fixed before any run:** `labels.csv` holds the verdict where the two derived labels agree and `disputed` where they do not. Disputed companies are excluded from the headline scores and reported separately. They are not re-labelled after the tool's results are seen.

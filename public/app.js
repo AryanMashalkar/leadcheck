@@ -1,3 +1,9 @@
+import { calm, display, tabs } from './ui.js';
+import { extractCompanies } from './import.js';
+import { flat, proofUrl } from './proof.js';
+import { plant } from './trap.js';
+import { ORDER, PROFILE, SETS, resultLine, storeKey } from './study-data.js';
+
 // All text from websites and the model goes into the page with textContent, never as HTML.
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -34,7 +40,7 @@ const pickedGuesses = () => Object.fromEntries([...$('guesses').querySelectorAll
 
 function renderGuesses() {
   const kept = pickedGuesses();
-  const one = (domain) => el('fieldset', {}, el('legend', {}, el('b', { className: 'mono', textContent: domain.slice(0, 2).toUpperCase() }), domain),
+  const one = (domain) => el('fieldset', {}, el('legend', {}, domain),
     el('a', { href: 'https://' + domain, target: '_blank', rel: 'noopener noreferrer', textContent: 'Inspect site ↗' }),
     el('div', { className: 'segmented' }, ...['fit', 'not fit'].map((v) => {
       const radio = el('input', { type: 'radio', name: 'guess-' + domain, value: v, checked: kept[domain] === v });
@@ -93,6 +99,8 @@ async function request(current, domain, pasted) {
     }
     if (status !== 200) throw new Error(json.error);
     current.items.set(domain, { ...json, decision: null });
+    // New evidence for the trapped lead replaces the planted quote too.
+    if (current.trap?.domain === domain && current.trap.state === 'hidden') current.trap.state = 'removed';
     return;
   }
 }
@@ -125,9 +133,6 @@ function finalVerdict(result, d) {
   return d.action === 'reject' ? 'not fit' : d.verdict;
 }
 
-// Replacements are one character for one, so positions in the flattened copy match the original.
-const flat = (s) => s.toLowerCase().replace(/\s/g, ' ').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-');
-
 function highlighted(text, quote) {
   const needle = flat(quote).replace(/^["'.\s]+|["'.\s]+$/g, '');
   const at = needle ? flat(text).indexOf(needle) : -1;
@@ -140,17 +145,19 @@ const pageUrl = (result, name) => {
   return url && /^https?:/.test(url) ? url : '';
 };
 
-function sourceLink(result, page) {
+function sourceLink(result, page, quote) {
   const url = pageUrl(result, page);
-  return url ? el('a', { className: 'source', href: url, target: '_blank', rel: 'noopener noreferrer', textContent: `Source: ${page} page` }) : el('span', { className: 'source', textContent: `Source: ${page} text` });
+  if (!url) return el('span', { className: 'source', textContent: `Source: ${page} text` });
+  return el('a', { className: 'source', href: quote ? proofUrl(url, quote) : url, target: '_blank', rel: 'noopener noreferrer', textContent: quote ? `See it on their ${page} page ↗` : `Source: ${page} page`,
+    title: quote ? 'Opens the live page at this quote. If nothing is highlighted, the page may have changed since the check.' : '' });
 }
 
 let uid = 0;
-function quoteView(item, c) {
+function quoteView(item, c, quote = c.quote) {
   // Offline hints have no chunk, so the whole page text stands in.
   const text = c.chunk || item.pageText[c.page] || '';
   const pre = el('pre', { id: `chunk-${++uid}`, hidden: true, tabIndex: 0 });
-  const button = el('button', { type: 'button', className: 'quote' }, el('q', { textContent: c.quote }), el('span', { className: 'toggle', textContent: 'Show passage' }));
+  const button = el('button', { type: 'button', className: 'quote' }, el('q', { textContent: quote }), el('span', { className: 'toggle', textContent: 'Show passage' }));
   button.setAttribute('aria-expanded', 'false');
   button.setAttribute('aria-controls', pre.id);
   button.onclick = () => {
@@ -158,21 +165,26 @@ function quoteView(item, c) {
     button.setAttribute('aria-expanded', String(!pre.hidden));
     button.lastChild.textContent = pre.hidden ? 'Show passage' : 'Hide passage';
     if (pre.hidden) return;
-    pre.replaceChildren(...highlighted(text, c.quote));
+    pre.replaceChildren(...highlighted(text, quote));
     const mark = pre.querySelector('mark');
+    if (!mark) pre.prepend(el('strong', { className: 'missing', textContent: 'These exact words are not in this passage.\n\n' }));
     if (mark) pre.scrollTop = mark.offsetTop - pre.offsetTop - 40;
   };
-  return [button, sourceLink(item.result, c.page), pre];
+  return [button, sourceLink(item.result, c.page, quote), pre];
 }
 
-function criterionView(item, c) {
+function criterionView(item, c, index) {
+  const { domain } = item.result;
+  const trap = session.trap?.domain === domain && session.trap.index === index ? session.trap : null;
   const [state, label] = c.struck ? ['struck', 'Struck'] : c.hint ? ['open', 'Hint only'] : { yes: ['yes', 'Yes'], no: ['no', 'No'], unknown: ['open', 'Not shown'] }[c.met];
   const box = el('li', { className: 'criterion' }, el('span', { className: `answer ${state}`, textContent: label }), el('p', { textContent: c.text }));
   if (c.struck) {
     box.append(el('p', { className: 'struck' }, el('s', { textContent: c.quote || '(no quote given)' }), el('span', { className: 'tag', textContent: STRUCK[c.struckReason] ?? 'Struck' })));
   } else if (c.quote) {
     if (c.hint) box.append(el('p', { className: 'note', textContent: 'Unchecked hint, not evidence:' }));
-    box.append(...quoteView(item, c));
+    box.append(...quoteView(item, c, trap?.state === 'hidden' ? trap.quote : c.quote));
+    if (trap && trap.state !== 'hidden') box.append(el('p', { className: 'trap-out', textContent: `The planted quote was here: “${trap.quote}”. The real one is back.` }));
+    else if (session.trapMode && c.verified) box.append(el('button', { type: 'button', className: 'flag', textContent: 'This quote is planted', onclick: (e) => flagQuote(domain, index, e.target) }));
   }
   return box;
 }
@@ -209,7 +221,7 @@ function decisionView(domain, item) {
     const final = now && finalVerdict(result, now);
     const overrides = Boolean(now) && (now.action === 'reject' || (Boolean(final) && final !== result.verdict));
     verdictRow.hidden = now?.action !== 'edit';
-    reasonLabel.textContent = overrides ? 'Reason (required, at least 10 characters)' : 'Reason (optional)';
+    reasonLabel.textContent = overrides ? 'Reason (required)' : 'Reason (optional)';
     // An exclusion rule only makes sense for a company you turn down.
     rule.hidden = !(overrides && final === 'not fit');
     const len = reason.value.trim().length;
@@ -253,7 +265,7 @@ function card(domain, item, error) {
 
   const quotes = result.criteria.filter((c) => c.verified).map((c) => c.quote.toLowerCase());
   const reused = quotes.some((q, i) => quotes.indexOf(q) !== i);
-  const head = el('div', { className: 'lead-head' }, el('h3', { textContent: domain }),
+  const head = el('div', { className: 'lead-head' }, el('span', { className: 'avatar', ariaHidden: 'true', textContent: domain[0].toUpperCase() }), el('h3', { textContent: domain }),
     el('span', { className: `verdict ${result.verdict.replace(' ', '-')}`, textContent: verdictText }),
     reused && el('span', { className: 'verdict reused-badge', textContent: 'Reused quote' }),
     struck > 0 && el('span', { className: 'verdict struck-count', textContent: `${struck} ${struck === 1 ? 'quote' : 'quotes'} struck` }),
@@ -264,15 +276,17 @@ function card(domain, item, error) {
   const side = el('div', { className: 'side' });
   if (result.disqualifier) {
     const q = result.disqualifier;
-    main.append(el('p', { textContent: `Rejected by your rule, no AI used, 0 tokens. ${q.rule}` }), q.quote && el('blockquote', {}, el('q', { textContent: q.quote })), q.quote && sourceLink(result, q.page) || '');
+    main.append(el('p', { textContent: `Rejected by your rule, no AI used, 0 tokens. ${q.rule}` }), q.quote && el('blockquote', {}, el('q', { textContent: q.quote })), q.quote && sourceLink(result, q.page, q.quote) || '');
   }
   if (result.status === 'offline') main.append(el('p', { className: 'error', textContent: `Offline fallback, no AI answer (${result.notice}). Read the hints and decide yourself.` }));
   if (result.status === 'unreadable') main.append(el('p', { className: 'error', textContent: 'This site could not be read. Paste the page text, or decide yourself.' }));
-  if (result.criteria.length) main.append(el('ul', { className: 'criteria' }, ...result.criteria.map((c) => criterionView(item, c))));
+  if (result.criteria.length) main.append(el('ul', { className: 'criteria' }, ...result.criteria.map((c, i) => criterionView(item, c, i))));
   if (reused) main.append(el('p', { className: 'dupe', role: 'note', textContent: 'Reused quote across criteria — verify relevance. The same words back 2 or more answers.' }));
 
   if (result.doubt) side.append(el('div', { className: 'doubt' }, el('h4', { textContent: 'Why this lead might still fail' }), el('p', { textContent: result.doubt }), el('p', { className: 'fine', textContent: 'Model opinion. Code did not check it.' })));
-  if (result.errors.length) side.append(el('div', { className: 'blocked' }, el('h4', { textContent: 'Pages that could not be read' }), el('p', { textContent: result.errors.join(' · ') })));
+  const pages = el('div', { className: 'pages' }, el('ul', {},
+    ...result.pages.map((p) => el('li', {}, el('span', { className: 'answer yes', textContent: 'Read' }), sourceLink(result, p.name))),
+    ...result.errors.map((e) => el('li', {}, el('span', { className: 'answer no', textContent: 'Not read' }), el('span', { textContent: e })))));
   if (result.status === 'unreadable' || result.status === 'offline' || result.errors.length) {
     const box = el('textarea', { rows: 4 });
     const retry = el('button', { type: 'button', className: 'secondary', textContent: 'Check this text instead' });
@@ -291,12 +305,25 @@ function card(domain, item, error) {
         retry.disabled = false;
       }
     };
-    side.append(el('details', {}, el('summary', { textContent: 'Paste the page text yourself' }), el('label', {}, 'Page text', box), retry, failure));
+    // With nothing to judge, pasting is the main way forward, so it sits beside the error.
+    (result.status === 'assessed' ? pages : main).append(el('details', {}, el('summary', { textContent: 'Paste the page text yourself' }), el('label', {}, 'Page text', box), retry, failure));
   }
   side.append(decisionView(domain, item));
 
-  return el('li', { className: 'lead' }, head, el('div', { className: 'lead-body' }, main, side),
-    el('p', { className: 'meta', textContent: `${origin} · fetch ${t.fetch_status} · ${t.model_used ?? 'no model'}${t.fallback_triggered ? ' (fallback)' : ''} · ${t.tokens_in} in / ${t.tokens_out} out · ${t.latency_ms} ms · ${t.quotes_verified} verified, ${t.quotes_struck_out} struck${t.short_circuited_by_rule ? ' · skipped by rule' : ''}` }));
+  const details = el('div', { className: 'meta' }, el('p', { textContent: `${origin} · fetch ${t.fetch_status} · ${t.model_used ?? 'no model'}${t.fallback_triggered ? ' (fallback)' : ''} · ${t.tokens_in} in / ${t.tokens_out} out · ${t.latency_ms} ms · ${t.quotes_verified} verified, ${t.quotes_struck_out} struck${t.short_circuited_by_rule ? ' · skipped by rule' : ''}` }));
+  const list = el('div', { className: 'tabs light', role: 'tablist', ariaLabel: `${domain} details` });
+  const panes = [['Evidence', main], [result.errors.length ? `Pages · ${result.errors.length} not read` : 'Pages', pages], ['Run details', details]].map(([label, panel], i) => {
+    const tab = el('button', { type: 'button', role: 'tab', id: `tab-${++uid}`, textContent: label, tabIndex: i ? -1 : 0, ariaSelected: String(!i) });
+    // Cards are wired before they join the page, so the tab holds its panel directly.
+    tab.panel = panel;
+    panel.role = 'tabpanel';
+    panel.hidden = i > 0;
+    panel.setAttribute('aria-labelledby', tab.id);
+    list.append(tab);
+    return panel;
+  });
+  tabs(list);
+  return el('li', { className: 'lead' }, head, el('div', { className: 'lead-body' }, el('div', { className: 'main' }, list, ...panes), side));
 }
 
 const sampleMode = () => sampleLoaded && !$('live').checked;
@@ -337,24 +364,78 @@ function tick() {
   $('barTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+// --- Trap mode ---
+const trapOpen = () => session?.trap?.state === 'hidden';
+
+function endTrap(state) {
+  const { trap, items } = session;
+  trap.state = state;
+  // A decision made while looking at invented evidence does not stand.
+  const item = items.get(trap.domain);
+  trap.redo = Boolean(item.decision);
+  item.decision = null;
+  showCard(trap.domain);
+  const card = [...$('leads').children].find((li) => li.dataset.domain === trap.domain);
+  card.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+}
+
+function flagQuote(domain, index, button) {
+  if (!trapOpen()) return;
+  if (session.trap.domain === domain && session.trap.index === index) return endTrap('caught');
+  session.trap.wrong += 1;
+  button.disabled = true;
+  button.textContent = 'Real: code found these words on the page';
+  renderTrap();
+}
+
+function trapLine() {
+  const { trap } = session;
+  if (!trap) return 'off';
+  const wrong = `${trap.wrong} real ${trap.wrong === 1 ? 'quote' : 'quotes'} wrongly flagged`;
+  return { hidden: 'planted quote still on the board', caught: `founder caught the planted quote, ${wrong}`, revealed: `founder missed the planted quote and revealed it, ${wrong}`, removed: 'planted quote removed when the lead was re-checked' }[trap.state];
+}
+
+function renderTrap() {
+  const { trap, trapMode, busy } = session;
+  $('trapNote').hidden = !trapMode;
+  $('review').classList.toggle('trap-on', trapOpen());
+  // Offered last, so the founder looks for it first.
+  $('trapReveal').hidden = !trapOpen() || busy || [...session.items.values()].some(pendingReason);
+  if (!trapMode) return;
+  const redo = trap?.redo ? ` Decide ${trap.domain} again with the real evidence.` : '';
+  const text = busy ? ['Trap mode', 'One quote will be swapped for an invented one when every company is checked.']
+    : !trap ? ['No trap this time', 'There was no verified quote to hide one behind.']
+      : { hidden: ['One quote on this board is planted', `Open the passages, find the words that are not there, and flag them.${trap.wrong ? ` Wrong flags so far: ${trap.wrong}.` : ''}`],
+        caught: ['You caught it', `The planted quote was on ${trap.domain}.${trap.wrong ? ` Wrong flags: ${trap.wrong}.` : ''}${redo}`],
+        revealed: ['This one got past you', `The planted quote was on ${trap.domain}. A quote that sounds right still needs checking.${redo}`],
+        removed: ['Trap removed', `${trap.domain} was re-checked, so its planted quote is gone.`] }[trap.state];
+  $('trapNote').replaceChildren(el('strong', { textContent: text[0] }), el('span', { textContent: text[1] }));
+  $('trapNote').className = `trap-note ${trap?.state ?? ''}`;
+}
+$('trapReveal').addEventListener('click', () => endTrap('revealed'));
+
 function updateStatus(message) {
   clearFiles();
   const { domains } = session.run;
   const items = [...session.items.values()];
   const pending = domains.filter((d) => pendingReason(session.items.get(d))).length;
   $('status').textContent = message ?? `${items.length} of ${domains.length} companies checked.`;
-  $('lock').textContent = pending ? `Locked — ${pending} of ${domains.length} leads pending decision` : `Unlocked — all ${domains.length} leads decided`;
-  $('exportBar').classList.toggle('open', !pending);
-  $('export').disabled = pending > 0 || session.busy;
+  $('lock').textContent = pending ? `Locked — ${pending} of ${domains.length} leads pending decision` : trapOpen() ? 'Locked — find the planted quote, or reveal it' : `Unlocked — all ${domains.length} leads decided`;
+  $('exportBar').classList.toggle('open', !pending && !trapOpen());
+  $('export').disabled = pending > 0 || session.busy || trapOpen();
   $('next').hidden = !pending;
   $('next').textContent = `Jump to next undecided (${pending})`;
   $('progress').style.width = `${((domains.length - pending) / domains.length) * 100}%`;
   // The run timer stops when the last decision is made and restarts if one is undone.
-  session.frozen = !pending && !session.busy ? (session.frozen ?? Date.now()) : null;
+  session.frozen = !pending && !session.busy && !trapOpen() ? (session.frozen ?? Date.now()) : null;
   tick();
-  if (!pending && !session.busy && items.length) showRecap(items);
+  if (!pending && !session.busy && !trapOpen() && items.length) {
+    showRecap(items);
+    saveStudy(items);
+  }
+  renderTrap();
   renderFilters();
-  if (!session.busy) setStep(pending ? 2 : 3);
+  if (!session.busy) setStep(pending || trapOpen() ? 2 : 3);
   renderRules();
   updateBar();
 }
@@ -398,7 +479,7 @@ function renderFilters() {
 // Moves keyboard focus and the view to the first lead that still blocks the download.
 function focusUndecided() {
   const input = $('leads').querySelector('.decision.need input:not(:disabled), .decision:not(.done) input:not(:disabled)');
-  input?.closest('.lead')?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  input?.closest('.lead')?.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
   input?.focus({ preventScroll: true });
   const lead = input?.closest('.lead');
   lead?.classList.remove('spot');
@@ -406,10 +487,26 @@ function focusUndecided() {
   lead?.classList.add('spot');
 }
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'j' && !e.ctrlKey && !e.metaKey && !e.altKey && session && !$('review').hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) focusUndecided();
+  if (e.key === 'j' && !e.ctrlKey && !e.metaKey && !e.altKey && session && !$('check').hidden && !$('review').hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) focusUndecided();
 });
 $('next').addEventListener('click', focusUndecided);
-$('proofBtn').addEventListener('click', () => $('proof').showModal());
+
+// Page tabs. Switching never touches the run, so a review is exactly as it was left.
+const openPage = tabs($('nav'), () => window.scrollTo(0, 0));
+$('startCheck').addEventListener('click', () => { openPage($('tabCheck')); $('tabCheck').focus(); });
+const heroSign = display($('heroDots'), 'VERIFIED', '#ffd84d');
+tabs($('specTabs'), (tab) => (tab.id === 'specYesTab' ? heroSign('VERIFIED', '#ffd84d') : heroSign('STRUCK', '#ff5a4f')));
+const howSign = display($('howDots'), 'READ', '#fff');
+tabs($('howTabs'), (tab) => howSign(tab.dataset.word, '#fff'));
+tabs($('resultTabs'));
+for (const row of document.querySelectorAll('.dots')) {
+  const { total, match, opposite, unclear } = row.dataset;
+  const groups = [['match', match, 'matched'], ['unclear', unclear, 'left to a human'], ['opposite', opposite, 'said the opposite']];
+  const grid = el('div', { className: 'dot-grid', ariaHidden: 'true' });
+  for (const [kind, n] of groups) for (let i = 0; i < n; i++) grid.append(el('i', { className: kind }));
+  [...grid.children].forEach((dot, i) => dot.style.setProperty('--i', String(i)));
+  row.append(grid, el('ul', {}, ...groups.map(([kind, n, label]) => el('li', { className: kind }, el('b', { textContent: n }), el('span', { textContent: `of ${total} ${label}` })))));
+}
 $('copyRecap').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText($('recapText').textContent);
@@ -466,7 +563,7 @@ async function run(guesses, earlier) {
     if (status !== 200) throw new Error(json.error);
     // "Start again" during a re-run must not bring the old review back.
     if (rerun && session !== previous) return;
-    session = { ...json, items: new Map(), busy: true, untouched, pasting: 0, started: rerun ? session.started : Date.now(), added: rerun ? session.added : new Set() };
+    session = { ...json, items: new Map(), busy: true, untouched, pasting: 0, trapMode: $('trap').checked && !study, trap: rerun && previous.trap?.state !== 'hidden' ? previous.trap : null, started: rerun ? session.started : Date.now(), added: rerun ? session.added : new Set() };
   } catch (e) {
     errorBox.replaceChildren(rerun ? el('li', { textContent: e.message }) : e.message);
     $('go').disabled = false;
@@ -484,7 +581,8 @@ async function run(guesses, earlier) {
       // A decision carries over only if the tool's verdict did not change.
       const before = earlier?.get(domain);
       const now = current.items.get(domain);
-      if (before && now?.result.verdict === before.result.verdict) now.decision = before.decision;
+      const misled = rerun && previous.trap?.state === 'hidden' && previous.trap.domain === domain;
+      if (before && !misled && now?.result.verdict === before.result.verdict) now.decision = before.decision;
     } catch (e) {
       failed.set(domain, e.message);
     }
@@ -492,6 +590,10 @@ async function run(guesses, earlier) {
     showCard(domain, failed.get(domain));
   }
   current.busy = false;
+  if (current.trapMode && !current.trap) {
+    current.trap = plant([...current.items.values()]);
+    if (current.trap) showCard(current.trap.domain);
+  }
   sortCards();
   updateStatus(rerun ? `Re-run finished. ${[...current.items.values()].filter((i) => i.result.disqualifier).length} companies skipped by rule at 0 tokens.` : undefined);
   $('blockers').replaceChildren(...[...failed].map(([d, m]) => el('li', { textContent: `${d}: ${m}` })));
@@ -524,7 +626,7 @@ function recapLine(results) {
 
 function auditTrail(run, results, recap) {
   const out = ['# LeadCheck audit trail', '',
-    `- Run: ${md(run.id)}`, `- Started: ${md(run.startedAt)}`, `- Exported: ${new Date().toISOString()}`, `- Mode: ${md($('barMode').textContent)}`, `- Recap: ${recap}`, `- Calibration: ${calibLine(results)}`,
+    `- Run: ${md(run.id)}`, `- Started: ${md(run.startedAt)}`, `- Exported: ${new Date().toISOString()}`, `- Mode: ${md($('barMode').textContent)}`, `- Recap: ${recap}`, `- Calibration: ${calibLine(results)}`, `- Trap mode: ${trapLine()}`,
     `- Product: ${md(run.profile.product)}`, '', '## Criteria', '', ...run.profile.criteria.map((c, i) => `${i + 1}. ${md(c)}`),
     '', '## Active rules', '', ...(run.profile.excludedPhrases.length ? run.profile.excludedPhrases.map((p) => `- ${md(p)}`) : ['- none'])];
   const link = (result, page) => (pageUrl(result, page) ? `<${pageUrl(result, page).replace(/[<>\s]/g, encodeURIComponent)}>` : `${md(page)} text`);
@@ -570,6 +672,7 @@ $('setup').addEventListener('submit', (event) => {
   const problem = !lines('criteria').length ? 'Add at least one thing a good customer must have' : !listed().length ? 'Add at least one company website' : social().length ? 'Remove the social network addresses: public company websites only' : '';
   $('formError').textContent = problem;
   if (problem) return;
+  if (study) study.started ||= Date.now();
   renderGuesses();
   $('blindError').textContent = '';
   $('go').disabled = false;
@@ -627,10 +730,63 @@ $('sample').addEventListener('click', () => {
   const next = $('setup').querySelector('[type=submit]');
   next.focus({ preventScroll: true });
   // A visible glide, not a jump: on a phone the button is far below this one.
-  next.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  next.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
 });
 
 $('live').addEventListener('change', updateBar);
+
+// --- Paste anything: companies are found in the browser, then the pasted text is thrown away ---
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function previewImport() {
+  const { domains, personal, social: networks } = extractCompanies($('pasteText').value);
+  const fresh = domains.filter((d) => !listed().includes(d));
+  const room = Math.max(0, 20 - listed().length);
+  $('pasteFound').replaceChildren(...fresh.slice(0, room).map((d) => el('li', { textContent: d })));
+  const notes = [personal && `${plural(personal, 'personal address', 'personal addresses')} skipped`, networks && `${plural(networks, 'social network', 'social networks')} skipped`,
+    domains.length > fresh.length && `${domains.length - fresh.length} already listed`, fresh.length > room && `${fresh.length - room} over the limit of 20`].filter(Boolean);
+  $('pasteNote').textContent = !$('pasteText').value.trim() ? '' : [domains.length ? `${plural(domains.length, 'company', 'companies')} found` : 'No company websites found', ...notes].join(' · ');
+  const n = Math.min(fresh.length, room);
+  $('pasteAdd').disabled = !n;
+  $('pasteAdd').textContent = n ? `Add ${plural(n, 'company', 'companies')}` : 'Add companies';
+  return fresh.slice(0, room);
+}
+$('pasteText').addEventListener('input', previewImport);
+$('pasteFile').addEventListener('change', async () => {
+  const file = $('pasteFile').files[0];
+  if (!file) return;
+  if (file.size > 2_000_000) return void ($('pasteNote').textContent = 'That file is over 2 MB. Paste the useful part instead.');
+  $('pasteText').value = await file.text();
+  previewImport();
+});
+$('pasteAdd').addEventListener('click', () => {
+  const fresh = previewImport();
+  $('urls').value = [...lines('urls'), ...fresh].join('\n');
+  $('pasteText').value = $('pasteFile').value = '';
+  previewImport();
+  $('pasteNote').textContent = `${plural(fresh.length, 'company', 'companies')} added. The pasted text was discarded.`;
+  $('urls').dispatchEvent(new Event('input', { bubbles: true }));
+});
+
+// --- Timed study: ?study=A&t=O1 fills the form, turns extras off and times the session ---
+const params = new URLSearchParams(location.search);
+const study = SETS[params.get('study')] && ORDER[params.get('t')] ? { set: params.get('study'), tester: params.get('t'), started: 0 } : null;
+if (study) {
+  $('product').value = PROFILE.product;
+  $('criteria').value = PROFILE.criteria.join('\n');
+  $('excluded').value = PROFILE.excluded.join('\n');
+  $('urls').value = SETS[study.set].join('\n');
+  for (const id of ['sample', 'trapRow', 'paste']) $(id).hidden = true;
+  $('studyNote').hidden = false;
+  $('studyNote').textContent = `Study session ${study.tester}, set ${study.set}. Everything is filled in. The clock starts when you press Continue and stops when every company is decided.`;
+}
+function saveStudy(items) {
+  if (!study) return;
+  const verdicts = Object.fromEntries(items.map((i) => [i.result.domain, finalVerdict(i.result, i.decision)]));
+  if (!SETS[study.set].every((d) => verdicts[d])) return;
+  const line = resultLine({ ...study, arm: 'tool', seconds: Math.round((session.frozen - study.started) / 1000), verdicts, offline: items.filter((i) => i.result.status !== 'assessed' && i.result.status !== 'disqualified').length });
+  localStorage.setItem(storeKey(study.tester, 'tool'), line);
+  $('studyNote').textContent = 'Done, your time is saved. Go back to the study tab to continue.';
+}
 $('setup').addEventListener('input', updateBar);
 // Same list as PERSONAL in lib/api.js: the server refuses these too.
 const SOCIAL = /(^|\.)(linkedin\.com|x\.com|twitter\.com|facebook\.com|instagram\.com|tiktok\.com)$/;

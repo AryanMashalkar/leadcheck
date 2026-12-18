@@ -9,24 +9,23 @@
 ## Briefing (read aloud, about 1 minute)
 "Imagine you sell an API uptime and incident alert tool to small software teams. A good customer sells B2B software or developer infrastructure, has a public API with documentation, publishes self-serve pricing, and lets you sign up or start free without a sales call. Anything that already sells uptime or status-page monitoring is not a fit. For each of 5 companies, decide fit or not fit. Work at your normal pace."
 
-## By-hand arm
-1. Start a stopwatch when the tester opens the first company's site.
-2. They write `fit` or `not fit` for each company in a copy of `manual-sheet-template.csv` (columns `company,label`).
-3. Stop the stopwatch when the fifth verdict is written. Record the seconds.
+## Running a session
+**Changed on 18 December 2026, before any outsider session:** a page now times both arms instead of a person with a stopwatch, and tester O6 was switched so that 4 or 6 testers give each set to each arm equally often.
 
-## Tool arm
-1. Open the live link, choose **Load sample**, then replace the boxes with the profile below (or open `profiles/uptime-tool.json`): seller, the 4 criteria, and the 2 exclusion phrases. Put the 5 domains in the list.
-2. Start the stopwatch when the tester presses the button to begin the blind call. Stop it when the dock turns green (every lead decided). This wall-clock time includes the 2 blind guesses and is deliberately conservative against the tool.
-3. Save the CSV the app exports and the recap line (for example "5 leads decided in 0:38 ..."). Put the recap line in `notes`.
+1. Open `/study.html` on the live site, on a laptop, in a normal browser window. Keep the same browser for both parts.
+2. The tester picks the code they were given (O1 to O6). The page shows both parts in the assigned order.
+3. **By hand:** the clock starts on "Start the clock", when the company list appears, and stops on "All 5 decided".
+4. **With the tool:** LeadCheck opens with the profile and set filled in, sample mode hidden and Trap mode off. The clock starts on "Continue to blind call" and stops when the fifth company is decided. It includes the two blind guesses and all waiting for the model.
+5. The tester copies the two result lines and sends them. The lines hold the tester code, the set, the time and the verdicts, and no personal data.
 
 ## Recording
-Add one row per session to `sessions.csv`: `tester,set,arm,companies,correct,seconds,source`. `correct` is the number of verdicts equal to the label: for a by-hand sheet run `node scripts/kappa.mjs blind-test/labels.csv <their-sheet.csv>` and read `n` and the disagreements; for the tool arm score the exported CSV with `node scripts/score.mjs blind-test/labels.csv <export.csv>` and use the final-verdict line. Use a source such as `stopwatch, observed`. Leave `seconds` blank if a time was not taken. Do not estimate.
+Paste every tester's lines into one text file and run `node scripts/study-add.mjs results.txt`. It scores the verdicts against `blind-test/labels.csv` and adds rows to `sessions.csv`. Never edit a time or drop a slow session. If the model was unavailable for some companies, the row says so and stays in.
 
 ## Report
 `node scripts/study.mjs` prints per-arm accuracy and median seconds per lead, and a paired line (each tester against themselves). Publish every tester's row, not only the median.
 
 ## Limits we state up front
-5 companies per arm is small; set A and set B are not equally hard, which is why the assignment alternates; testers are friends of the builders unless recruited otherwise; the by-hand arm was timed by an observer with a stopwatch.
+5 companies per arm is small; set A and set B are not equally hard, which is why the assignment alternates; testers are friends of the builders unless recruited otherwise; times come from the tester's own browser and could be edited by them.
 
 ## Profile to type into the tool
 - **What you sell:** An API uptime and incident alert tool sold to small software teams

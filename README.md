@@ -62,6 +62,12 @@ flowchart LR
 
 More detail (trust boundaries, sequence diagram, file map): [docs/architecture.md](docs/architecture.md).
 
+## Built to keep the founder checking
+
+- **Paste anything.** Paste emails, a signup list or a CSV, and the browser keeps only the company websites. Names and email addresses are never sent or saved.
+- **Trap mode (optional).** One verified quote on the board is swapped, on screen only, for an invented one. The export button stays locked until the founder catches it or reveals it. The signed result is never changed, so the invented quote cannot be exported. This lock is in the browser; the server still enforces the decisions.
+- **One-click proof.** Each verified quote links to the live page, scrolled to the quote where the browser supports it.
+
 ## Why you can trust the output
 
 | Control | What it does |
@@ -133,7 +139,7 @@ One labeller who also made the final decisions on the 20 companies, so the "20/2
 <summary><b>Reproduce every number (click to expand)</b></summary>
 
 ```bash
-npm test                                   # 45 tests, Node's built-in runner
+npm test                                   # 52 tests, Node's built-in runner
 npm run build                              # parses every file the deploy serves
 npm run eval                               # blind test, crossover, pooled totals, by-hand vs tool summary
 
@@ -186,7 +192,7 @@ scripts/    score · study · kappa · ablation · hard · order-proof · run-pr
 profiles/   reusable customer profiles (JSON)
 blind-test/ labels, exports, crossover and offline runs, study sessions
 docs/       architecture · time-saved report · submission text · images
-test/       45 tests
+test/       52 tests
 ```
 
 ## License

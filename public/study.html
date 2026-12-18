@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>LeadCheck timed study</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Doto:wght@800&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wrap">
+    <h1>Timed study</h1>
+    <p class="lede">You will check two short lists of companies: one by hand, one with LeadCheck. It takes about 20 minutes. We are testing the tool, not you.</p>
+
+    <section class="panel study-card">
+      <h2>Your tester code</h2>
+      <p class="note">Use the code you were given. No name or email is asked for, and nothing is sent: your result stays in this browser until you copy it.</p>
+      <div class="segmented" id="testers" role="group" aria-label="Tester code"></div>
+    </section>
+
+    <div id="plan" hidden>
+      <section class="panel study-card">
+        <h2>What you are looking for</h2>
+        <p>Imagine you sell an <b>API uptime and incident alert tool</b> to small software teams. A company is a <b>fit</b> only if all four are true:</p>
+        <ul id="criteria"></ul>
+        <p>It is <b>not a fit</b> if it already sells uptime or status-page monitoring. Work at your normal pace. Do not use ChatGPT or another AI tool in the by-hand part.</p>
+      </section>
+      <section class="panel study-card" id="first"></section>
+      <section class="panel study-card" id="second"></section>
+      <section class="panel study-card" id="done" hidden>
+        <h2>Finished, thank you</h2>
+        <p>Copy these two lines and send them to the person who invited you.</p>
+        <textarea id="lines" rows="3" readonly aria-label="Your result lines"></textarea>
+        <div class="actions"><button type="button" id="copy">Copy result</button><p id="copied" class="note" role="status"></p></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="study.js"></script>
+</body>
+</html>

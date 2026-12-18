@@ -43,5 +43,12 @@ if (process.argv[1]?.endsWith('study.mjs')) {
   }
   const p = paired(parseCsv(readFileSync(file, 'utf8')));
   if (p.testers) console.log(`paired ${p.testers} tester(s) with both arms timed: median time saved per lead ${(100 * p.medianSaved).toFixed(0)}% (${p.each.map((x) => x.tester + ' ' + (100 * x.saved).toFixed(0) + '%').join(', ')})`);
-  console.log('Small sample. Times are as reported in the source column, not measured by the app, unless marked "app".');
+  const outside = parseCsv(readFileSync(file, 'utf8')).filter((r) => /^O\d+$/.test(r.tester));
+  if (outside.length) {
+    console.log('\nOutside testers only:');
+    for (const [arm, a] of Object.entries(summarise(outside))) console.log(`${arm.padEnd(7)} ${a.correct}/${a.companies} correct, median ${median(a.perLead)?.toFixed(1) ?? '-'} s/lead, ${a.sessions} session(s)`);
+    const o = paired(outside);
+    if (o.testers) console.log(`paired ${o.testers}: median time saved ${(100 * o.medianSaved).toFixed(0)}%`);
+  }
+  console.log('Small sample. Times are as reported in the source column, not measured by the app, unless marked "page timer".');
 }

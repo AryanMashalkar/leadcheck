@@ -6,28 +6,22 @@
   <title>LeadCheck: check your lead list, with proof</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Doto:wght@800&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="bar">
     <div class="wrap">
-      <div class="id">
-        <i class="sq" aria-hidden="true"></i>
-        <span class="brand">LeadCheck</span>
-        <span class="gdpr" title="No person names, emails or social profiles are fetched or stored."><i class="led"></i>Public B2B · 0 PII · €0.00</span>
+      <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="7"/><path d="m7 12.5 3.4 3.4L17 8.8"/></svg>LeadCheck</span>
+      <span class="mode"><span class="sr">Mode: </span><span id="barMode">Live</span></span>
+      <div class="tabs" id="nav" role="tablist" aria-label="Pages">
+        <button type="button" role="tab" id="tabCheck" aria-controls="check" aria-selected="true">Check leads</button>
+        <button type="button" role="tab" id="tabHow" aria-controls="how" aria-selected="false" tabindex="-1">How it works</button>
+        <button type="button" role="tab" id="tabResults" aria-controls="results" aria-selected="false" tabindex="-1">Results</button>
       </div>
-      <dl>
-        <div class="mode"><dt>Mode</dt><dd id="barMode">Live</dd></div>
-        <div><dt>Rule-skipped</dt><dd id="barSkipped">0 leads, 0 tokens</dd></div>
-        <div class="wide"><dt>Model</dt><dd id="barModel">Not run yet</dd></div>
-        <div><dt>Tokens</dt><dd id="barTokens">0 used, $0.00 free</dd></div>
-        <div class="time"><dt>Elapsed</dt><dd id="barTime">0:00</dd></div>
-      </dl>
       <div class="tools">
-        <button type="button" id="proofBtn" class="proof-btn">20-Company Proof</button>
         <details class="key">
-          <summary>Groq API Key <i class="dot" id="keyDot"></i></summary>
+          <summary>Groq API key <i class="dot" id="keyDot"></i></summary>
           <label>Free Groq key, sent with each check and not stored <input id="apiKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
         </details>
       </div>
@@ -35,62 +29,77 @@
   </header>
 
   <main class="wrap">
+    <p id="studyNote" class="study-note" role="status" hidden></p>
+    <div id="check" role="tabpanel" aria-labelledby="tabCheck">
     <div class="intro">
       <div id="pitch">
         <div>
-          <p class="eyebrow">Forensic B2B lead workbench · HETIC 2026</p>
-          <h1>Qualify every lead against <em>their own live site.</em></h1>
+          <h1>Qualify every lead against their own live site</h1>
           <p class="lede">AI quotes their pages. Code checks every quote. You decide every lead before anything exports.</p>
           <ul class="proofstrip">
-            <li><b>0 / 20</b><span>false-confident errors</span></li>
-            <li><b>49 / 50</b><span>quotes verified</span></li>
-            <li><b>€0.00</b><span>for 20 leads, 36.6k tokens</span></li>
+            <li><b>2 / 47</b><span>confidently wrong</span></li>
+            <li><b>122 / 125</b><span>quotes verified</span></li>
+            <li><b>€0.00</b><span>for both tests</span></li>
           </ul>
         </div>
-        <figure class="specimen">
-          <div class="spec-bar"><span>Specimen · live quote verifier</span><span class="tag-ok">Code-checked</span></div>
-          <p><span class="answer yes">Verified</span> <span><strong>calendly.com</strong> <q>Use Calendly for free</q></span></p>
-          <p><span class="answer struck">Struck</span> <span><strong>basecamp.com</strong> <s>project management platform</s> <span class="tag">wrong chunk</span></span></p>
-          <figcaption>Two checks from the sample run. A quote is struck unless the exact words sit in the page passage the model was shown.</figcaption>
+        <figure class="device">
+          <canvas id="heroDots" aria-hidden="true"></canvas>
+          <div class="specimen">
+            <p id="specYes" role="tabpanel" aria-labelledby="specYesTab"><strong>calendly.com</strong> <q>Use Calendly for free</q></p>
+            <p id="specNo" role="tabpanel" aria-labelledby="specNoTab" hidden><strong>basecamp.com</strong> <s>project management platform</s></p>
+          </div>
+          <div class="tabs" id="specTabs" role="tablist" aria-label="Example quote checks">
+            <button type="button" role="tab" id="specYesTab" aria-controls="specYes" aria-selected="true">Verified quote</button>
+            <button type="button" role="tab" id="specNoTab" aria-controls="specNo" aria-selected="false" tabindex="-1">Struck quote</button>
+          </div>
+          <figcaption>From the sample run. A quote is struck unless the exact words sit in the page passage the model was shown.</figcaption>
         </figure>
       </div>
       <ol class="steps" id="steps">
-        <li aria-current="step"><b>01</b> Profile &amp; list</li>
-        <li><b>02</b> Blind call</li>
-        <li><b>03</b> Evidence board</li>
-        <li><b>04</b> Signed export</li>
+        <li aria-current="step">Profile and list</li>
+        <li>Blind call</li>
+        <li>Evidence board</li>
+        <li>Signed export</li>
       </ol>
     </div>
 
     <form id="setup" class="panel" novalidate>
       <div class="panel-head">
         <div>
-          <p class="kicker">Step 01 · Ideal customer profile</p>
           <h2>Your customer and your list</h2>
-          <p class="tour">Judge quick tour: Load sample → guess 2 → Reveal → decide each lead → Download (0 API calls, no key needed).</p>
+          <p class="note">New here? Load the sample to try every step without a key.</p>
         </div>
-        <button type="button" id="sample" class="sample">Load sample (0 API calls)</button>
+        <button type="button" id="sample" class="secondary">Load sample (0 API calls)</button>
       </div>
       <div class="columns">
         <div>
           <label>What you sell <input id="product" maxlength="300"></label>
-          <label>A good customer must (one per line, up to 6) <span class="count" id="cCrit"></span><textarea id="criteria" rows="5"></textarea></label>
-          <label>Reject if their site says (one phrase per line, costs 0 tokens) <span class="count" id="cRules"></span><textarea id="excluded" rows="3"></textarea></label>
+          <label>A good customer must <span class="count" id="cCrit"></span><small>One per line, up to 6</small><textarea id="criteria" rows="5"></textarea></label>
+          <label>Reject if their site says <span class="count" id="cRules"></span><small>One phrase per line, costs 0 tokens</small><textarea id="excluded" rows="3"></textarea></label>
         </div>
         <div>
-          <label>Company websites (one per line, up to 20) <span class="count" id="cUrls"></span><textarea id="urls" rows="9"></textarea></label>
+          <label>Company websites <span class="count" id="cUrls"></span><small>One per line, up to 20</small><textarea id="urls" rows="12"></textarea></label>
           <p id="urlWarn" class="error" role="alert"></p>
-          <p class="gdpr-note"><i class="led"></i>Company websites only, never people. Page text is sent to a free model provider (Groq). LinkedIn, X and other profile pages are refused.</p>
+          <details id="paste" class="paste">
+            <summary>Paste anything: emails, a signup list, a CSV</summary>
+            <p class="note">Only company websites are kept. This happens in your browser: names and email addresses are never sent or saved.</p>
+            <label>Your text <textarea id="pasteText" rows="5" placeholder="Hi, I'm Sara from Acme (sara@acme.com)..."></textarea></label>
+            <label>Or open a .csv, .txt or .eml file <input type="file" id="pasteFile" accept=".csv,.txt,.eml,.tsv,text/plain,text/csv"></label>
+            <ul id="pasteFound" class="found"></ul>
+            <p id="pasteNote" class="note" role="status"></p>
+            <button type="button" id="pasteAdd" class="secondary" disabled>Add companies</button>
+          </details>
+          <p class="gdpr-note">Company websites only, never people. Page text is sent to a free model provider (Groq). LinkedIn, X and other profile pages are refused.</p>
           <label id="liveRow" class="check" hidden><input type="checkbox" id="live"> <span>Re-run live on Groq (uses the shared free quota). Unticked: saved pages and answers, 0 API calls while the sample product, criteria, rules and companies stay as loaded. Edits or pasted text can call the model.</span></label>
         </div>
       </div>
+      <label id="trapRow" class="check trap-row"><input type="checkbox" id="trap"> <span><b>Trap mode</b> One quote on the board is swapped for an invented one. Catch it before you export. It is revealed before export and never exported.</span></label>
       <p id="formError" class="error" role="alert"></p>
       <div class="actions"><button type="submit">Continue to blind call</button><p id="sampleNote" class="note" role="status"></p></div>
     </form>
 
     <form id="blind" class="panel narrow" novalidate hidden>
-      <p class="kicker">Step 02 · Anti-anchoring</p>
-      <h2 tabindex="-1">Blind call: guess before you see the evidence</h2>
+      <h2 tabindex="-1">Guess before you see the evidence</h2>
       <p class="note">Your guess is locked into the run. The board then shows where the evidence agrees or clashes with it.</p>
       <div id="guesses"></div>
       <p class="seal-note">Guesses are HMAC-SHA256 signed into the run before any model call.</p>
@@ -104,12 +113,18 @@
     <section id="review" hidden>
       <div class="panel-head">
         <div>
-          <p class="kicker">Step 03 · Forensic evidence board</p>
           <h2 tabindex="-1">Evidence board</h2>
         </div>
         <button type="button" id="restart" class="secondary">Start again</button>
       </div>
       <p id="status" role="status" aria-live="polite"></p>
+      <dl class="stats">
+        <div><dt>Elapsed</dt><dd id="barTime">0:00</dd></div>
+        <div><dt>Tokens</dt><dd id="barTokens">0 used, $0.00 free</dd></div>
+        <div><dt>Skipped by rule</dt><dd id="barSkipped">0 leads, 0 tokens</dd></div>
+        <div><dt>Model</dt><dd id="barModel">Not run yet</dd></div>
+      </dl>
+      <p id="trapNote" class="trap-note" role="status" hidden></p>
       <div id="filters" class="filters" role="group" aria-label="Filter leads"></div>
       <p class="note">Riskiest first: struck quotes, unreadable sites, clashes with your guess, unclear, then clean results.</p>
       <div class="rules">
@@ -121,6 +136,7 @@
         <span class="progress" aria-hidden="true"><i id="progress"></i></span>
         <p id="lock" role="status"></p>
         <button type="button" class="secondary" id="next" hidden>Jump to next undecided</button>
+        <button type="button" class="secondary" id="trapReveal" hidden>Reveal the planted quote</button>
         <button type="button" id="export" disabled>Download <span class="long">CSV and audit trail</span></button>
         <p id="recap" class="recap" hidden><span id="seal" class="seal"></span><code id="recapText"></code> <button type="button" id="copyRecap" class="secondary">Copy recap</button></p>
         <p id="calib" class="calib" hidden></p>
@@ -128,12 +144,42 @@
         <ul id="blockers" class="error" role="alert"></ul>
       </div>
     </section>
-  </main>
-  <dialog id="proof" aria-labelledby="proofTitle">
-    <h2 id="proofTitle">Proof: blind test and crossover study</h2>
-    <p class="note">Hand labels were written before any run. One labeller, small samples. Reproduce: <code>node scripts/score.mjs</code> (see README).</p>
-    <h3>20-company blind test</h3>
-    <table>
+    </div>
+
+    <section id="how" class="page" role="tabpanel" aria-labelledby="tabHow" hidden>
+      <h1>Four steps. The model never gets the last word.</h1>
+      <div class="device wide">
+        <canvas id="howDots" aria-hidden="true"></canvas>
+        <div class="tabs" id="howTabs" role="tablist" aria-label="Steps">
+          <button type="button" role="tab" id="howReadTab" aria-controls="howRead" aria-selected="true" data-word="READ">Read</button>
+          <button type="button" role="tab" id="howQuoteTab" aria-controls="howQuote" aria-selected="false" tabindex="-1" data-word="QUOTE">Quote</button>
+          <button type="button" role="tab" id="howCheckTab" aria-controls="howCheck" aria-selected="false" tabindex="-1" data-word="CHECK">Check</button>
+          <button type="button" role="tab" id="howDecideTab" aria-controls="howDecide" aria-selected="false" tabindex="-1" data-word="DECIDE">Decide</button>
+        </div>
+        <div class="how-text">
+          <div id="howRead" role="tabpanel" aria-labelledby="howReadTab"><h2>Read the company's own site</h2><p>LeadCheck fetches public company pages only. If a page uses a phrase you exclude, code rejects the lead before any model call, at 0 tokens.</p></div>
+          <div id="howQuote" role="tabpanel" aria-labelledby="howQuoteTab" hidden><h2>Ask for a quote behind every answer</h2><p>A free model answers each of your criteria with yes, no or unknown. A yes or a no needs words copied from the page.</p></div>
+          <div id="howCheck" role="tabpanel" aria-labelledby="howCheckTab" hidden><h2>Check every quote with code</h2><p>The exact words must sit in the passage the model was shown, or the quote is struck out. Code then sets the verdict: fit, not fit or unclear.</p></div>
+          <div id="howDecide" role="tabpanel" aria-labelledby="howDecideTab" hidden><h2>You decide every lead</h2><p>Approve, edit or reject each one. An unclear lead cannot be approved, and the server refuses the export while any lead is undecided.</p></div>
+        </div>
+      </div>
+      <button type="button" id="startCheck">Check your leads</button>
+    </section>
+
+    <section id="results" class="page" role="tabpanel" aria-labelledby="tabResults" hidden>
+      <h1>Tested against people's own labels</h1>
+      <p class="lede">Each dot is one company checked. The tool's verdict either matched a person's label, was left unclear for a human, or said the opposite.</p>
+      <div class="panel">
+        <div class="tabs light" id="resultTabs" role="tablist" aria-label="Studies">
+          <button type="button" role="tab" id="resBlindTab" aria-controls="resBlind" aria-selected="true">Blind test</button>
+          <button type="button" role="tab" id="resHardTab" aria-controls="resHard" aria-selected="false" tabindex="-1">Hard test</button>
+          <button type="button" role="tab" id="resCrossTab" aria-controls="resCross" aria-selected="false" tabindex="-1">Crossover</button>
+          <button type="button" role="tab" id="resPoolTab" aria-controls="resPool" aria-selected="false" tabindex="-1">Pooled</button>
+        </div>
+        <div id="resBlind" role="tabpanel" aria-labelledby="resBlindTab">
+          <h2>20-company blind test</h2>
+          <div class="dots" data-total="20" data-match="13" data-opposite="0" data-unclear="7"><h3>Tool alone</h3></div>
+          <table>
       <tr><th scope="row">Tool verdict matched the label</th><td>13/20</td></tr>
       <tr><th scope="row">False-confident errors (tool said the opposite)</th><td>0/20</td></tr>
       <tr><th scope="row">Said unclear, human decided (safe)</th><td>7/20</td></tr>
@@ -141,8 +187,24 @@
       <tr><th scope="row">Tokens · model calls · fallbacks</th><td>36,621 · 18 · 8</td></tr>
       <tr><th scope="row">Cost</th><td>€0.00</td></tr>
     </table>
-    <h3>2-person crossover A/B (10 companies)</h3>
-    <table>
+        </div>
+        <div id="resHard" role="tabpanel" aria-labelledby="resHardTab" hidden>
+          <h2>27 borderline companies, against a raw model</h2>
+          <p>The raw model matched more labels. LeadCheck was confidently wrong less often, and handed the unclear ones to a human.</p>
+          <div class="dots" data-total="27" data-match="17" data-opposite="2" data-unclear="8"><h3>LeadCheck tool alone</h3></div>
+          <div class="dots" data-total="27" data-match="22" data-opposite="5" data-unclear="0"><h3>Raw model, not allowed to say unclear</h3></div>
+          <table>
+            <tr><th scope="row">LeadCheck quotes verified / struck</th><td>73 / 2</td></tr>
+            <tr><th scope="row">Raw model quotes not on the page</th><td>5 of 27</td></tr>
+            <tr><th scope="row">Confident misses by LeadCheck</th><td>squarespace.com, datadoghq.com</td></tr>
+            <tr><th scope="row">Labels</th><td>Two people, 27 of 30 agreed; the 3 disputed are not scored</td></tr>
+            <tr><th scope="row">Order</th><td>Labels were committed to git before the results</td></tr>
+          </table>
+        </div>
+        <div id="resCross" role="tabpanel" aria-labelledby="resCrossTab" hidden>
+          <h2>2-person crossover, 10 companies</h2>
+          <div class="dots" data-total="10" data-match="8" data-opposite="0" data-unclear="2"><h3>LeadCheck tool alone</h3></div>
+          <table>
       <tr><th scope="row">By hand: accuracy · time</th><td>5/10 (50%) · 7:50 (47.0 s/lead)</td></tr>
       <tr><th scope="row">LeadCheck tool alone: match · opposite · unclear</th><td>8/10 · 0/10 · 2/10</td></tr>
       <tr><th scope="row">LeadCheck + human final</th><td>9/10 (90%), +40 points</td></tr>
@@ -151,14 +213,20 @@
       <tr><th scope="row">Tester 1 time, tool run</th><td>0:38 app / 1:20 wall (vs 5:50 by hand, other set)</td></tr>
       <tr class="pending"><th scope="row">Tester 2 time, tool run</th><td>not logged (0:32 automated checks)</td></tr>
     </table>
-    <h3>30 evaluations pooled</h3>
-    <table>
+        </div>
+        <div id="resPool" role="tabpanel" aria-labelledby="resPoolTab" hidden>
+          <h2>Blind test and crossover pooled: 30 evaluations</h2>
+          <div class="dots" data-total="30" data-match="21" data-opposite="0" data-unclear="9"><h3>Tool alone</h3></div>
+          <table>
       <tr><th scope="row">Tool match · opposite · unclear</th><td>21/30 · 0/30 · 9/30</td></tr>
       <tr><th scope="row">Quotes verified / struck</th><td>78 / 4</td></tr>
       <tr><th scope="row">Tokens · fallbacks · cost</th><td>57,269 · 10 · €0.00</td></tr>
     </table>
-    <form method="dialog"><button>Close</button></form>
-  </dialog>
+        </div>
+        <p class="note">All samples are small. The blind test had one labeller, who reports writing the labels before the run. Reproduce: <code>node scripts/score.mjs</code> (see README).</p>
+      </div>
+    </section>
+  </main>
   <script type="module" src="app.js"></script>
 </body>
 </html>

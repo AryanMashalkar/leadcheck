@@ -2,7 +2,7 @@
 
 Checks a lead list against each company's own website. A free model proposes fit or not fit with a quote per reason. Code strikes out any quote not found on the page. You decide every lead; the CSV stays locked until you do (the server enforces it and answers HTTP 422 otherwise).
 
-**Live:** https://leadcheck-nwl1dub0k-aryan-mashalkar.vercel.app (click "Load sample": 0 API calls)
+**Live:** https://leadcheck-iota.vercel.app (click "Load sample": 0 API calls)
 **Data:** public company websites only. No personal profiles (LinkedIn, X and similar are refused), no names, no emails. Cost to run: free models only.
 
 ## Run it

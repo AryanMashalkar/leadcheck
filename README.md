@@ -89,7 +89,7 @@ The hand labels are the labeller's own, written without the tool and, per the la
 | B · LeadCheck tool alone | 13/20 right, **0 confidently wrong**, 7 left "unclear" | Every quote shown is code-verified; 1 of 50 struck |
 | C · LeadCheck + human decision | 20/20 right (same labeller, see limits) | Verified quotes plus a written reason on every override |
 
-What this does and does not show: these 20 companies are easy (obvious B2B software versus consumer brands), so a raw model matches on verdicts and **accuracy alone does not separate the arms**. The difference is evidence: right answers backed by quotes the page does not contain cannot be audited, and a verdict a founder cannot check is not worth acting on. LeadCheck never shows an unchecked quote as proof, and says "unclear" when it cannot verify. The arms are not perfectly like for like: pages were re-fetched later than the original run, and the quote-not-found rate is measured against different prompts. A harder, more borderline company set is the next test. Files: [`blind-test/ablation.csv`](blind-test/ablation.csv), `scripts/ablation.mjs`.
+What this does and does not show: these 20 companies are easy (obvious B2B software versus consumer brands), so a raw model matches on verdicts and **accuracy alone does not separate the arms**. The difference is evidence: right answers backed by quotes the page does not contain cannot be audited, and a verdict a founder cannot check is not worth acting on. LeadCheck never shows an unchecked quote as proof, and says "unclear" when it cannot verify. The arms are not perfectly like for like: pages were re-fetched later than the original run, and the quote-not-found rate is measured against different prompts. The harder, borderline set below is that test. Files: [`blind-test/ablation.csv`](blind-test/ablation.csv), `scripts/ablation.mjs`.
 
 ### 2-person crossover A/B (10 companies: Set A and Set B)
 Each tester did one set by hand and the other with LeadCheck, against the same pre-written labels.
@@ -107,8 +107,21 @@ Tool matched **21/30**, opposite **0/30**, unclear **9/30**. 78 quotes verified,
 ### Offline fallback (no Groq key)
 [`offline-fallback-set-a.csv`](blind-test/offline-fallback-set-a.csv) is a real run with no key: all 5 leads "unclear", 0 tokens, 0 verified quotes. The tester decided by hand and got 3/5 right, which is why unclear can never be approved without a written reason.
 
-### Hard set: 30 borderline companies (set up, not yet run)
-The 20 companies above are easy. [`blind-test/hard/`](blind-test/hard/INSTRUCTIONS.md) holds 30 deliberately borderline ones (sales-led enterprise SaaS with public APIs, consulting firms, prosumer software with mixed pricing, direct competitors that trigger the exclusion rule). Two people label them independently and commit the files **first**; only then does `node scripts/hard.mjs` run a raw model prompt and the LeadCheck pipeline on the same pages, and `node scripts/order-proof.mjs` checks from git history that the labels came before the results. Cohen's kappa is reported before the two labellers adjudicate. **No results yet**: the labels are still to be written, and we will publish the outcome whichever arm wins.
+### Hard set: 30 borderline companies
+The 20 companies above are easy, so we built a harder test: 30 deliberately borderline ones (sales-led enterprise SaaS with public APIs, consulting firms, prosumer software with mixed pricing, direct competitors, consumer brands). Two people labelled them **independently, by hand** (agreement 27 of 30, Cohen's kappa 0.81). Each person's five answers were turned into a verdict by the written rule, and the 3 companies where they disagreed (`salesforce.com`, `pagerduty.com`, `spotify.com`) are **not scored**, under a rule we fixed before any run. `node scripts/order-proof.mjs` confirms from git history that both label files were committed **before** the results. Both arms read the same pages. Files: [`blind-test/hard/`](blind-test/hard/), unedited originals in `raw/`.
+
+| Arm (27 scored companies) | Matches the label | Confidently opposite | Left "unclear" | Quotes |
+|---|---|---|---|---|
+| A · raw model prompt, no checks, no "unclear" option | **22/27 (81%)** | **5** | n/a | 5 quotes **not on the page** |
+| B · LeadCheck tool alone | 17/27 (63%) | **2** | 8 | 73 verified, 2 struck |
+
+What this shows, and what it does not:
+- **On plain match rate the raw model beat the tool here** (22 against 17). We are publishing that as measured.
+- **The tool is wrong less confidently.** It said the opposite of the label twice (`squarespace.com`, `datadoghq.com`); the raw model did so five times, including `wix.com`, `shopify.com` and `betterstack.com`. The tool put the other 8 in front of a human as "unclear" instead of guessing. "Matches or flagged" is 25/27 for the tool against 22/27 for the raw model, but that counts the 8 as work handed to the founder, not as correct answers.
+- **The raw model's quotes cannot all be trusted:** 5 of its 27 quotes are not on the page (`thoughtworks.com`, `figma.com`, `airtable.com`, `retool.com`, `linear.app`), and nothing warns the reader. The tool never shows an unchecked quote as proof.
+- Both arms missed `squarespace.com` and `datadoghq.com`. The tool's exclusion rule caught `betterstack.com` but cannot catch a competitor whose page never uses the exact phrase (`datadoghq.com`).
+- Not like for like: the raw arm was not allowed to say "unclear", and the labels are derived from two people's answers. 27 companies is small.
+- Tokens: about 50,200 for the tool and 64,400 for the raw arm, both on the free tier (€0.00).
 
 ### Outsider timed study (protocol ready, no data yet)
 [`blind-test/study/PROTOCOL.md`](blind-test/study/PROTOCOL.md): 4 to 6 outside testers, each doing 5 companies by hand and 5 with the tool, order and set alternated. `node scripts/study.mjs` reports medians, ranges and a paired per-tester line. Until it is run, the only timings are the 2-person crossover above.

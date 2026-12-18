@@ -10,6 +10,7 @@
   <header class="bar">
     <div class="wrap">
       <span class="brand">LeadCheck</span>
+      <span class="gdpr" title="No person names, emails or social profiles are fetched or stored.">Public B2B pages only · 0 PII · €0.00</span>
       <dl>
         <div class="mode"><dt>Mode</dt><dd id="barMode">Live</dd></div>
         <div><dt>Rule-skipped</dt><dd id="barSkipped">0 leads, 0 tokens</dd></div>
@@ -91,6 +92,7 @@
       <ol id="leads"></ol>
       <div class="export" id="exportBar">
         <p id="lock" role="status"></p>
+        <button type="button" class="secondary" id="next" hidden>Go to next undecided lead</button>
         <button type="button" id="export" disabled>Download <span class="long">CSV and audit trail</span></button>
         <p id="files"></p>
         <ul id="blockers" class="error" role="alert"></ul>

@@ -106,7 +106,7 @@ function risk({ result }) {
   return { unclear: 3, fit: 4, 'not fit': 5 }[result.verdict];
 }
 
-// Mirrors blockers() in lib/export.js. The server's 409 is the real lock.
+// Mirrors blockers() in lib/export.js. The server's 422 is the real lock.
 function pendingReason(item) {
   if (!item) return 'Not analysed yet';
   const { result, decision: d } = item;
@@ -211,6 +211,9 @@ function decisionView(domain, item) {
     const pending = pendingReason(item);
     state.textContent = pending || `Decided: ${VERDICT[final]}`;
     box.classList.toggle('done', !pending);
+    // An undecided Unclear lead is what keeps the download locked, so it is marked red.
+    box.classList.toggle('need', unclear && Boolean(pending));
+    if (unclear && pending) state.textContent = 'Needs your decision: edit or reject (Unclear cannot be approved)';
   };
   box.addEventListener('input', (event) => {
     if (event.target === save) return void (ruleFields.hidden = !save.checked);
@@ -251,6 +254,8 @@ function card(domain, item, error) {
   if (result.status === 'offline') main.append(el('p', { className: 'error', textContent: `Offline fallback, no AI answer (${result.notice}). Read the hints and decide yourself.` }));
   if (result.status === 'unreadable') main.append(el('p', { className: 'error', textContent: 'This site could not be read. Paste the page text, or decide yourself.' }));
   if (result.criteria.length) main.append(el('ul', { className: 'criteria' }, ...result.criteria.map((c) => criterionView(item, c))));
+  const quotes = result.criteria.filter((c) => c.verified).map((c) => c.quote.toLowerCase());
+  if (quotes.some((q, i) => quotes.indexOf(q) !== i)) main.append(el('p', { className: 'dupe', role: 'note', textContent: 'Warning: the same quote backs 2 or more criteria. Check that it really supports each one.' }));
 
   if (result.doubt) side.append(el('div', { className: 'doubt' }, el('h4', { textContent: 'Why this lead might still fail' }), el('p', { textContent: result.doubt }), el('p', { className: 'fine', textContent: 'Model opinion. Code did not check it.' })));
   if (result.errors.length) side.append(el('div', { className: 'blocked' }, el('h4', { textContent: 'Pages that could not be read' }), el('p', { textContent: result.errors.join(' · ') })));
@@ -327,10 +332,19 @@ function updateStatus(message) {
   $('lock').textContent = pending ? `Locked — ${pending} of ${domains.length} leads pending decision` : `Unlocked — all ${domains.length} leads decided`;
   $('exportBar').classList.toggle('open', !pending);
   $('export').disabled = pending > 0 || session.busy;
+  $('next').hidden = !pending;
   if (!session.busy) setStep(pending ? 2 : 3);
   renderRules();
   updateBar();
 }
+
+// Moves keyboard focus and the view to the first lead that still blocks the download.
+function focusUndecided() {
+  const input = $('leads').querySelector('.decision.need input:not(:disabled), .decision:not(.done) input:not(:disabled)');
+  input?.closest('.lead')?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  input?.focus({ preventScroll: true });
+}
+$('next').addEventListener('click', focusUndecided);
 
 function renderRules() {
   const results = [...session.items.values()].map((i) => i.result);
@@ -407,6 +421,7 @@ async function run(guesses, earlier) {
   sortCards();
   updateStatus(rerun ? `Re-run finished. ${[...current.items.values()].filter((i) => i.result.disqualifier).length} companies skipped by rule at 0 tokens.` : undefined);
   $('blockers').replaceChildren(...[...failed].map(([d, m]) => el('li', { textContent: `${d}: ${m}` })));
+  if (!rerun) focusUndecided();
 }
 
 async function rerunWithRule(phrase) {

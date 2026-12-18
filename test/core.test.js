@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { htmlToText, quoteFound, select, chunk } from '../lib/text.js';
-import { isPublicIp, parseUrl, fetchCompany, safeFetch, findLinks, pageCache } from '../lib/fetch.js';
+import { isPublicIp, parseUrl, fetchCompany, safeFetch, findLinks, pageCache, shortError } from '../lib/fetch.js';
 import { analyzeCompany, cache, cleanProfile, decide, numberChunks, verify, BUDGET } from '../lib/analyze.js';
 import sample from '../data/sample.json' with { type: 'json' };
 import { csvCell, sign } from '../lib/export.js';
@@ -183,14 +183,14 @@ test('export stays locked until every company is reviewed and nothing was altere
     results.push({ result: out.json.result, signature: out.json.signature });
   }
   const tryExport = (list, r = run) => exportRun(JSON.parse(JSON.stringify({ run: r, signature, results: list })));
-  assert.equal(tryExport(results).status, 409);
+  assert.equal(tryExport(results).status, 422);
   const approve = results.map((r) => ({ ...r, decision: { action: 'approve' } }));
   assert.match(tryExport(approve).json.csv, /"not fit"/);
-  assert.equal(tryExport(approve.slice(0, 1)).status, 409);
-  assert.equal(tryExport([approve[0], { ...approve[1], result: { ...approve[1].result, verdict: 'not fit' } }]).status, 409);
-  assert.equal(tryExport(approve, { ...run, domains: ['acme.com'] }).status, 409);
+  assert.equal(tryExport(approve.slice(0, 1)).status, 422);
+  assert.equal(tryExport([approve[0], { ...approve[1], result: { ...approve[1].result, verdict: 'not fit' } }]).status, 422);
+  assert.equal(tryExport(approve, { ...run, domains: ['acme.com'] }).status, 422);
   const rejected = (reason) => [approve[0], { ...approve[1], decision: { action: 'reject', reason } }];
-  assert.equal(tryExport(rejected('no')).status, 409);
+  assert.equal(tryExport(rejected('no')).status, 422);
   assert.equal(tryExport(rejected('They already built this in house')).status, 200);
 });
 
@@ -199,7 +199,7 @@ test('a result from another run is refused', async () => {
   const a = start(body).json;
   const b = start(body).json;
   const result = { runId: a.run.id, domain: 'acme.com', verdict: 'fit', pages: [], criteria: [] };
-  assert.equal(exportRun({ run: b.run, signature: b.signature, results: [{ result, signature: sign('result', result), decision: { action: 'approve' } }] }).status, 409);
+  assert.equal(exportRun({ run: b.run, signature: b.signature, results: [{ result, signature: sign('result', result), decision: { action: 'approve' } }] }).status, 422);
 });
 
 test('bad input is rejected with a reason', async () => {
@@ -232,8 +232,8 @@ test('an unclear result cannot be approved; the founder must decide and say why'
   const out = await analyze({ run, signature, domain: 'acme.com' }, { fetchCompany: async () => ({ pages: pages(), errors: [] }), call: async () => { throw new QuotaError(5); } });
   const tryWith = (decision) => exportRun({ run, signature, results: [{ result: out.json.result, signature: out.json.signature, decision }] }).status;
   assert.equal(out.json.result.verdict, 'unclear');
-  assert.equal(tryWith({ action: 'approve' }), 409);
-  assert.equal(tryWith({ action: 'edit', verdict: 'fit' }), 409);
+  assert.equal(tryWith({ action: 'approve' }), 422);
+  assert.equal(tryWith({ action: 'edit', verdict: 'fit' }), 422);
   assert.equal(tryWith({ action: 'edit', verdict: 'fit', reason: 'I checked their site myself' }), 200);
 });
 
@@ -300,4 +300,20 @@ test('the first-screen specimen matches what the sample run really shows', async
   const struck = html.match(/<strong>basecamp\.com<\/strong> <s>(.+?)<\/s>/)[1];
   assert.ok((await criteria('calendly.com')).some((c) => c.verified && c.quote === verified));
   assert.ok((await criteria('basecamp.com')).some((c) => c.struckReason === 'wrong_chunk' && c.quote === struck));
+});
+
+test('a TLS error with a wall of hostnames is cut to one short line', () => {
+  const wall = "Hostname/IP does not match certificate's altnames: Host: bonappetit.com. is not in the cert's altnames: " + 'DNS:*.condenast.com, '.repeat(40);
+  const short = shortError(wall);
+  assert.ok(short.length <= 120 && !/altnames:|condenast/.test(short));
+});
+
+test('social network addresses are refused before any fetch', () => {
+  const profile2 = { product: 'x', criteria: ['Sells software to businesses'] };
+  for (const url of ['https://www.linkedin.com/in/someone', 'x.com/someone', 'https://uk.linkedin.com/company/acme']) {
+    const out = start({ urls: [url], profile: profile2, guesses: {} });
+    assert.equal(out.status, 400);
+    assert.match(out.json.error, /public company websites only/);
+  }
+  assert.equal(start({ urls: ['notlinkedin.com'], profile: profile2, guesses: { 'notlinkedin.com': 'fit' } }).status, 200);
 });

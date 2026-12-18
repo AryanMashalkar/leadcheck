@@ -1,59 +1,168 @@
-# LeadCheck
+<p align="center">
+  <img src="docs/img/banner.svg" alt="LeadCheck: qualify every lead against their own live site" width="100%">
+</p>
 
-Checks a lead list against each company's own website. A free model proposes fit or not fit with a quote per reason. Code strikes out any quote not found on the page. You decide every lead; the CSV stays locked until you do (the server enforces it and answers HTTP 422 otherwise).
+<p align="center">
+  <a href="https://leadcheck-iota.vercel.app"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-open-10b981?style=for-the-badge&labelColor=0e1116"></a>
+  <a href="https://github.com/AryanMashalkar/leadcheck/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AryanMashalkar/leadcheck/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="tests" src="https://img.shields.io/badge/tests-41%20passing-047857">
+  <img alt="runtime cost" src="https://img.shields.io/badge/runtime%20cost-%E2%82%AC0.00-047857">
+  <img alt="dependencies" src="https://img.shields.io/badge/npm%20dependencies-0-0e1116">
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-0e1116">
+</p>
 
-**Live:** https://leadcheck-iota.vercel.app (click "Load sample": 0 API calls)
-**Data:** public company websites only. No personal profiles (LinkedIn, X and similar are refused), no names, no emails. Cost to run: free models only.
+**LeadCheck checks a founder's lead list against each company's own website.** A free model proposes *fit / not fit* with a quote for every reason. **Code then checks every quote** against the page, and strikes out any it cannot find. **You decide every lead** before anything can be exported, and the server enforces it.
 
-## Configuration
-| Variable | Purpose |
+Built for the *AI Agents for Founders Challenge, HETIC 2026*. No framework, no build step, no npm dependencies, free models only.
+
+> **Try it in 30 seconds, no key needed:** open the [live demo](https://leadcheck-iota.vercel.app) → **Load sample (0 API calls)** → *Continue* → guess two companies → *Reveal evidence board* → decide each lead → *Download*.
+
+## The flow, with real screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/01-landing.jpg" alt="Landing page with the live quote verifier specimen"><br><sub><b>1 · Profile and list.</b> Say who a good customer is; paste up to 20 company sites. Social profiles are refused.</sub></td>
+    <td width="50%"><img src="docs/img/02-blind-call.jpg" alt="Blind call screen"><br><sub><b>2 · Blind call.</b> Guess before you see any evidence. The guess is signed into the run.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/03-evidence-board.jpg" alt="Evidence board with a struck quote"><br><sub><b>3 · Evidence board.</b> Riskiest first. A struck quote, an unclear verdict that cannot be approved, a devil's-advocate note.</sub></td>
+    <td><img src="docs/img/04-unlocked-export.jpg" alt="Unlocked export dock with recap line"><br><sub><b>4 · Signed export.</b> The dock turns green only when every lead is decided. Recap line and calibration line are copyable.</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>See the proof panel (blind test + crossover study)</b></summary>
+<br>
+<img src="docs/img/05-proof-modal.jpg" alt="Proof panel with blind-test and crossover results">
+</details>
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Profile + list"] --> B["Blind call<br/>(signed)"]
+    B --> C["Fetch public pages"]
+    C --> D{"Excluded<br/>phrase?"}
+    D -- yes --> R["Not fit by rule<br/>0 tokens"]
+    D -- no --> E["Free model proposes<br/>answer + quote"]
+    E -->|no key / quota| O["Offline hints<br/>all unclear"]
+    E --> F["Code verifies<br/>every quote"]
+    F -->|not found| X["Struck out"]
+    F -->|found| V["Verified"]
+    X --> G["Verdict by code"]
+    V --> G
+    R --> H["Evidence board"]
+    O --> H
+    G --> H
+    H --> I["You decide every lead"]
+    I --> J{"Server gate"}
+    J -->|anything missing| K["HTTP 422"]
+    J -->|all clear| L["CSV + audit trail"]
+```
+
+More detail (trust boundaries, sequence diagram, file map): [docs/architecture.md](docs/architecture.md).
+
+## Why you can trust the output
+
+| Control | What it does |
 |---|---|
-| `GROQ_API_KEY` | Free Groq key for live checks. Without it the app still runs: see "Offline fallback" below. |
-| `EXPORT_SECRET` | Signs runs and results (HMAC-SHA256). Required on Vercel; any 32-byte hex string. |
-
-Local: put both in `.env.local` (gitignored, never committed; `.env.example` lists the names only). Vercel: Project Settings → Environment Variables → Production. A visitor can also paste their own free Groq key in the page header; it is sent with each check and not stored.
-
-## Run it
-```
-npm test && npm run build
-node server.js           # http://localhost:3000
-```
-
-## Verify the numbers yourself (2 seconds)
-```
-node scripts/score.mjs blind-test/labels.csv blind-test/leadcheck.csv
-node scripts/score.mjs blind-test/labels.csv blind-test/leadcheck.csv blind-test/crossover-t1-set-b.csv blind-test/crossover-t2-set-a.csv
-```
-Files in `blind-test/`: `labels.csv` (hand labels, written before any run), `leadcheck.csv` (20-company export), `leadcheck-audit-trail.md`, `crossover-t1-set-b.csv`, `crossover-t2-set-a.csv`, `offline-fallback-set-a.csv`.
+| **Quote check** | A quote counts only if the exact words sit in the passage the model was shown. Otherwise it is struck, with the reason (not found, wrong chunk, too short). |
+| **Code decides the verdict** | Any verified "no" is *not fit*; all verified "yes" is *fit*; everything else is *unclear*. The model never sets the verdict. |
+| **Blind call first** | You guess before seeing evidence; the board flags where evidence clashes with your guess. |
+| **Unclear cannot be approved** | You must edit or reject it, with a written reason of 10+ characters. |
+| **Server-side export gate** | Export returns HTTP **422** if a run is unsigned, a result was altered, or a lead is undecided. The disabled button is not the only lock. |
+| **Rules at 0 tokens** | Phrases you exclude are matched by code before any model call. |
+| **Graceful failure** | No key or quota: 0-token local hints and every lead "unclear", never a guess. |
+| **GDPR by design** | Public company websites only. LinkedIn, X and other social hosts are refused. No names, no emails. |
 
 ## Results
-### 20-company blind test
-Tool matched the label on 13/20, said the opposite on 0/20, said "unclear" on 7/20 (left to the human). 49 quotes verified, 1 struck (`gong.io`). 36,621 tokens, 18 model calls, 8 automatic fallbacks to the 20b model, €0.00. Blind guesses: `postmarkapp.com` matched the label, `gong.io` clashed (guess fit, label not fit). One labeller, who also made the final decisions, so the 20/20 final line is not an independent accuracy.
 
-### 2-person crossover A/B (10 companies: Set A and Set B, 5 each)
-Each tester did one set by hand and the other with LeadCheck. Labels are the same pre-written hand labels.
+Everything below is reproducible from files in this repo: `npm run eval`.
+
+### 20-company blind test
+Hand labels were written **before** any run. Tool matched the label on **13/20**, said the opposite on **0/20**, said "unclear" on **7/20** (left to the human). **49** quotes verified, **1** struck (`gong.io`). 36,621 tokens, 18 model calls, 8 automatic fallbacks to the 20b model, **€0.00**. Blind guesses: `postmarkapp.com` matched the label, `gong.io` clashed (guess *fit*, label *not fit*).
+
+### Ablation: what does the verification step add? (same 20 companies)
+| Arm | Verdicts | Evidence |
+|---|---|---|
+| A · raw model prompt, no checks, no "unclear" option | 18/18 right on the pages it could read (2 pages unreadable, so no answer) | **4 of its 18 quotes (22%) are not on the page** (`patagonia.com`, `mux.com`, `upstash.com`, `supabase.com`) |
+| B · LeadCheck tool alone | 13/20 right, **0 confidently wrong**, 7 left "unclear" | Every quote shown is code-verified; 1 of 50 struck |
+| C · LeadCheck + human decision | 20/20 right (same labeller, see limits) | Verified quotes plus a written reason on every override |
+
+What this does and does not show: these 20 companies are easy (obvious B2B software versus consumer brands), so a raw model matches on verdicts and **accuracy alone does not separate the arms**. The difference is evidence: right answers backed by quotes the page does not contain cannot be audited, and a verdict a founder cannot check is not worth acting on. LeadCheck never shows an unchecked quote as proof, and says "unclear" when it cannot verify. The arms are not perfectly like for like: pages were re-fetched later than the original run, and the quote-not-found rate is measured against different prompts. A harder, more borderline company set is the next test. Files: [`blind-test/ablation.csv`](blind-test/ablation.csv), `scripts/ablation.mjs`.
+
+### 2-person crossover A/B (10 companies: Set A and Set B)
+Each tester did one set by hand and the other with LeadCheck, against the same pre-written labels.
 
 | Arm | Accuracy | Time |
 |---|---|---|
-| By hand (Tester 1 on Set A: 2/5, 5:50; Tester 2 on Set B: 3/5, 2:00) | 5/10 (50%) | 7:50 total, 47.0 s per lead |
-| LeadCheck, final after human step (Tester 1 on Set B: 5/5; Tester 2 on Set A: 4/5) | 9/10 (90%), +40 points | Tester 1: 0:38 app / 1:20 wall. Tester 2: not logged (0:32 for the automated checks only) |
+| By hand (T1 Set A 2/5 in 5:50; T2 Set B 3/5 in 2:00) | 5/10 (50%) | 7:50 total, 47.0 s per lead |
+| LeadCheck + human decision (T1 Set B 5/5; T2 Set A 4/5) | **9/10 (90%)** | T1: 1:20 for 5 leads (app recap 0:38). T2: not logged (0:32 for the automated checks) |
 
-LeadCheck's own verdicts on the 10: 8/10 matched the label, 0/10 opposite, 2/10 "unclear" (`palantir.com`, `postmarkapp.com`). 20,648 tokens (€0.00), 29 quotes verified, 3 struck, 2 automatic 20b fallbacks.
-
-- The one final miss is `postmarkapp.com`: the tool said "unclear" (2 quotes struck), Tester 2 rejected it ("too many struck"), and the label is "fit".
-- On `gong.io` Tester 2's blind guess was "fit"; the verified pricing evidence said "not fit", and the final verdict was "not fit" (label: not fit).
-- Timing caveat: the manual times and manual accuracy come from the testers' own stopwatch and sheets, not from a CSV. Tester 1's two runs used different sets (A by hand, B in the tool), so 5:50 against 1:20 is indicative, not a controlled speedup. Tester 2's LeadCheck review time was not logged, so no combined LeadCheck time is claimed.
+LeadCheck alone: 8/10 matched the label, 0/10 opposite, 2/10 "unclear". 20,648 tokens (€0.00), 29 quotes verified, 3 struck, 2 fallbacks. The one final miss is `postmarkapp.com`: the tool said "unclear" (2 quotes struck), the tester rejected it, the label is *fit*.
 
 ### 30 evaluations pooled (20 blind + 10 crossover)
-Tool matched 21/30, opposite 0/30, "unclear" 9/30. 78 quotes verified, 4 struck. 57,269 tokens, 10 automatic 20b fallbacks, €0.00. The same company can appear in both runs, so this is 30 evaluations, not 30 companies. Small samples, three people, one labeller.
+Tool matched **21/30**, opposite **0/30**, unclear **9/30**. 78 quotes verified, 4 struck. 57,269 tokens, 10 fallbacks, €0.00. The same company can appear in both runs, so this is 30 evaluations, not 30 companies.
 
 ### Offline fallback (no Groq key)
-`blind-test/offline-fallback-set-a.csv` is a real run on Set A with no key: all 5 leads "unclear", 0 tokens, 0 quotes verified, only local hints shown. The tester decided each lead by hand and got 3/5 right, which is why "unclear" can never be approved without a written reason.
+[`offline-fallback-set-a.csv`](blind-test/offline-fallback-set-a.csv) is a real run with no key: all 5 leads "unclear", 0 tokens, 0 verified quotes. The tester decided by hand and got 3/5 right, which is why unclear can never be approved without a written reason.
+
+### Honest limits
+One labeller who also made the final decisions on the 20 companies, so the "20/20 after the human step" figure is **not** an independent accuracy. The crossover is 10 companies and 2 testers; manual times and manual accuracy are self-reported; Tester 2's tool time was not logged and Tester 1's two runs used different sets. Full report: [docs/time-saved-report.md](docs/time-saved-report.md).
+
+<details>
+<summary><b>Reproduce every number (click to expand)</b></summary>
+
+```bash
+npm test                                   # 41 tests, Node's built-in runner
+npm run build                              # parses every file the deploy serves
+npm run eval                               # blind test, crossover, pooled totals, by-hand vs tool summary
+
+node scripts/score.mjs blind-test/labels.csv blind-test/leadcheck.csv
+node scripts/study.mjs                     # timed-study summary from blind-test/study/sessions.csv
+node scripts/kappa.mjs blind-test/labels.csv <second-labeller.csv>   # labeller agreement
+node scripts/ablation.mjs                  # raw-model arm; needs GROQ_API_KEY
+```
+
+Files in `blind-test/`: `labels.csv` (hand labels), `leadcheck.csv` (20-company export), `leadcheck-audit-trail.md`, `crossover-t1-set-b.csv`, `crossover-t2-set-a.csv`, `offline-fallback-set-a.csv`, `ablation.csv`, `study/sessions.csv`.
+</details>
+
+## Run it
+
+```bash
+node server.js            # http://localhost:3000  (Node 22+, nothing to install)
+```
+
+| Variable | Purpose |
+|---|---|
+| `GROQ_API_KEY` | Free Groq key for live checks. Without it the app still runs (offline hints, all unclear). |
+| `EXPORT_SECRET` | Signs runs and results (HMAC-SHA256). Required on Vercel; any 32-byte hex string. |
+
+Put both in `.env.local` (gitignored, never committed; `.env.example` lists names only). On Vercel: Project Settings → Environment Variables → Production. A visitor can also paste their own free Groq key in the page header; it is sent with each check and not stored.
 
 ## Responsible AI
-- **Company data only.** Public company websites are fetched; LinkedIn, X and other social profiles are refused before any fetch. No person names or emails are collected.
-- **Verification before trust.** A quote counts only if the exact words are found in the page passage the model was shown; otherwise it is struck.
-- **Human decides.** "Unclear" cannot be approved, overrides need a written reason of 10+ characters, and the server refuses (HTTP 422) any export that is unsigned or not fully reviewed.
-- **Graceful failure.** With no Groq key, or when the quota is exhausted, LeadCheck degrades to 0-token local hints and marks every lead "unclear" instead of guessing.
+
+- **Company data only.** Public company websites are fetched; social-profile hosts are refused before any fetch. No person names or emails are collected.
+- **Verification before trust.** A quote counts only if the exact words are found in the passage the model was shown; otherwise it is struck.
+- **Human decides.** Unclear cannot be approved, overrides need a written reason, and the server refuses any export that is unsigned or not fully reviewed.
+- **Graceful failure.** With no Groq key or an exhausted quota, LeadCheck degrades to 0-token local hints and marks every lead unclear instead of guessing.
 - **Typography.** Google Fonts loads typefaces from Google when the page opens, which exposes the visitor's IP address and browser details to Google. No lead URLs, page text or API keys are sent to Google.
 - **Model provider.** Page text from the companies you list is sent to Groq (free models only).
+
+AI-assisted development: built with Claude Code, then reviewed, run and tested by the team. Paste-ready Devpost text: [docs/submission/devpost.md](docs/submission/devpost.md).
+
+## Project layout
+
+```text
+api/        three routes (start, analyze, export), thin wrappers
+lib/        fetch · analyze (prompt, quote check, verdict) · llm (Groq, fallback) · export (signing, gate, CSV)
+public/     index.html · style.css · app.js  (plain HTML, CSS, ES modules)
+scripts/    score · study · kappa · ablation · build
+blind-test/ labels, exports, crossover and offline runs, study sessions
+docs/       architecture · time-saved report · submission text · images
+test/       41 tests
+```
+
+## License
+
+[MIT](LICENSE)

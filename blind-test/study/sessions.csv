@@ -1,0 +1,5 @@
+tester,set,arm,companies,correct,seconds,source
+T1,A,manual,5,2,350,self-reported stopwatch
+T2,B,manual,5,3,120,self-reported stopwatch
+T1,B,tool,5,5,80,self-reported wall clock (app recap 0:38)
+T2,A,tool,5,4,,not logged (automated checks took 0:32)

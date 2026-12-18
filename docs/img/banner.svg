@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 300" width="1280" height="300" role="img" aria-label="LeadCheck: qualify every lead against their own live site">
+  <rect width="1280" height="300" fill="#0e1116"/>
+  <g stroke="#232934" stroke-width="1"><path d="M0 75H1280M0 150H1280M0 225H1280"/></g>
+  <rect x="64" y="64" width="22" height="22" fill="#10b981"/>
+  <text x="102" y="83" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#ffffff">LeadCheck</text>
+  <rect x="236" y="62" width="260" height="28" rx="14" fill="#10b9811f" stroke="#10b981"/>
+  <circle cx="254" cy="76" r="4" fill="#10b981"/>
+  <text x="268" y="81" font-family="Consolas, monospace" font-size="13" fill="#d1fae5">Public B2B · 0 PII · €0.00</text>
+  <text x="64" y="150" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="46" font-weight="700" fill="#ffffff">Qualify every lead against</text>
+  <text x="64" y="204" font-family="Georgia, serif" font-size="52" font-style="italic" fill="#6ee7b7">their own live site.</text>
+  <text x="64" y="252" font-family="Consolas, monospace" font-size="16" fill="#8d93a1">AI quotes their pages · code checks every quote · you decide every lead</text>
+  <g font-family="Consolas, monospace">
+    <rect x="860" y="70" width="356" height="60" fill="#161b22" stroke="#232934"/><rect x="872" y="84" width="74" height="24" fill="#047857"/>
+    <text x="882" y="101" font-size="13" font-weight="700" fill="#fff">VERIFIED</text><text x="962" y="94" font-size="14" font-weight="700" fill="#e8e6df">calendly.com</text><text x="962" y="114" font-size="13" fill="#9ca3af">"Use Calendly for free"</text>
+    <rect x="860" y="146" width="356" height="60" fill="#161b22" stroke="#232934"/><rect x="872" y="160" width="74" height="24" fill="#be123c"/>
+    <text x="885" y="177" font-size="13" font-weight="700" fill="#fff">STRUCK</text><text x="962" y="170" font-size="14" font-weight="700" fill="#e8e6df">basecamp.com</text><text x="962" y="190" font-size="13" fill="#fda4af" text-decoration="line-through">project management platform</text>
+    <rect x="860" y="222" width="356" height="44" fill="#064e3b" stroke="#10b981"/><text x="876" y="249" font-size="13" fill="#d1fae5">Unlocked · all leads decided · 422 guard passed</text>
+  </g>
+</svg>

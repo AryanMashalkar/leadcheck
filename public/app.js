@@ -227,7 +227,7 @@ function decisionView(domain, item) {
     if (event.target === save) return void (ruleFields.hidden = !save.checked);
     if (event.target === phrase) return void (addRule.disabled = phrase.value.trim().length < 3);
     const action = box.querySelector('input[type=radio]:checked')?.value;
-    item.decision = action ? { action, reason: reason.value, ...(action === 'edit' && { verdict: verdict.value }) } : null;
+    item.decision = action ? { action, reason: reason.value, t: Math.round((Date.now() - session.started) / 1000), ...(action === 'edit' && { verdict: verdict.value }) } : null;
     $('blockers').replaceChildren();
     sync();
     updateStatus();
@@ -359,8 +359,19 @@ function updateStatus(message) {
   updateBar();
 }
 
+// How the founder's own calls compared with the evidence. No labels exist at run time, so this is agreement, not accuracy.
+function calibLine(items) {
+  const guessed = items.filter((i) => guessOf(i.result.domain));
+  const agree = guessed.filter((i) => i.result.verdict !== 'unclear' && guessOf(i.result.domain) === i.result.verdict).length;
+  const clash = guessed.filter((i) => clashes(i.result)).length;
+  const changed = items.filter((i) => finalVerdict(i.result, i.decision) !== i.result.verdict).length;
+  return `Blind calls: ${guessed.length} made, ${agree} agreed with the evidence, ${clash} clashed, ${guessed.length - agree - clash} inconclusive · The human step changed the tool's verdict on ${changed} of ${items.length} leads`;
+}
+
 function showRecap(items) {
   $('recapText').textContent = recapLine(items);
+  $('calib').textContent = calibLine(items);
+  $('calib').hidden = false;
   $('seal').textContent = 'Server re-checks every decision on download';
   $('recap').hidden = false;
 }
@@ -513,7 +524,7 @@ function recapLine(results) {
 
 function auditTrail(run, results, recap) {
   const out = ['# LeadCheck audit trail', '',
-    `- Run: ${md(run.id)}`, `- Started: ${md(run.startedAt)}`, `- Exported: ${new Date().toISOString()}`, `- Mode: ${md($('barMode').textContent)}`, `- Recap: ${recap}`,
+    `- Run: ${md(run.id)}`, `- Started: ${md(run.startedAt)}`, `- Exported: ${new Date().toISOString()}`, `- Mode: ${md($('barMode').textContent)}`, `- Recap: ${recap}`, `- Calibration: ${calibLine(results)}`,
     `- Product: ${md(run.profile.product)}`, '', '## Criteria', '', ...run.profile.criteria.map((c, i) => `${i + 1}. ${md(c)}`),
     '', '## Active rules', '', ...(run.profile.excludedPhrases.length ? run.profile.excludedPhrases.map((p) => `- ${md(p)}`) : ['- none'])];
   const link = (result, page) => (pageUrl(result, page) ? `<${pageUrl(result, page).replace(/[<>\s]/g, encodeURIComponent)}>` : `${md(page)} text`);
@@ -550,6 +561,7 @@ function clearFiles() {
   for (const a of $('files').querySelectorAll('a')) URL.revokeObjectURL(a.href);
   $('files').replaceChildren();
   $('recap').hidden = true;
+  $('calib').hidden = true;
   $('copyRecap').textContent = 'Copy recap';
 }
 

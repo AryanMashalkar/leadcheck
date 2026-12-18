@@ -371,3 +371,5 @@ pre mark { background: #f59e0b; color: #1c1100; padding: 0 .15rem; }
 @media (min-width: 64rem) and (max-width: 79.99rem) { .bar dl > div:nth-child(2) { display: none; } .bar dl { gap: .6rem; } .bar dd { max-width: 9rem; font-size: .72rem; } .gdpr { font-size: .65rem; padding-inline: .5rem; } .brand { font-size: .95rem; } }
 @media (min-width: 64rem) and (max-width: 69.99rem) { .bar dl > div:nth-child(3) { display: none; } }
 #proof { max-height: calc(100vh - 2rem); overflow: auto; } #proof h3 { margin-top: 1rem; font: 700 .8rem var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.calib { width: 100%; margin: 0; max-width: none; font: 500 .75rem var(--mono); color: #d1fae5; }
+#proof { max-width: min(44rem, calc(100% - 2rem)); } #proof th { width: 58%; }

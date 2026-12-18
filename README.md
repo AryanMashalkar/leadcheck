@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://leadcheck-iota.vercel.app"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-open-10b981?style=for-the-badge&labelColor=0e1116"></a>
   <a href="https://github.com/AryanMashalkar/leadcheck/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AryanMashalkar/leadcheck/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="tests" src="https://img.shields.io/badge/tests-45%20passing-047857">
+  <img alt="tests" src="https://img.shields.io/badge/tests-52%20passing-047857">
   <img alt="runtime cost" src="https://img.shields.io/badge/runtime%20cost-%E2%82%AC0.00-047857">
   <img alt="dependencies" src="https://img.shields.io/badge/npm%20dependencies-0-0e1116">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-0e1116">
@@ -21,20 +21,18 @@ Built for the *AI Agents for Founders Challenge, HETIC 2026*. No framework, no b
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/img/01-landing.jpg" alt="Landing page with the live quote verifier specimen"><br><sub><b>1 · Profile and list.</b> Say who a good customer is; paste up to 20 company sites. Social profiles are refused.</sub></td>
-    <td width="50%"><img src="docs/img/02-blind-call.jpg" alt="Blind call screen"><br><sub><b>2 · Blind call.</b> Guess before you see any evidence. The guess is signed into the run.</sub></td>
+    <td width="50%"><img src="docs/img/01-landing.jpg" alt="Landing page with the live quote verifier and headline numbers"><br><sub><b>Landing.</b> The headline numbers are the measured ones: 2 of 47 confidently wrong, 122 of 125 quotes verified, €0.00.</sub></td>
+    <td width="50%"><img src="docs/img/02-profile-trap.jpg" alt="Profile step with sample loaded, rules at 0 tokens and the Trap mode option"><br><sub><b>1 · Profile and list.</b> Say who a good customer is; paste up to 20 company sites, or paste emails and a CSV and keep only the companies. Optional Trap mode.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/img/03-evidence-board.jpg" alt="Evidence board with a struck quote"><br><sub><b>3 · Evidence board.</b> Riskiest first. A struck quote, an unclear verdict that cannot be approved, a devil's-advocate note.</sub></td>
-    <td><img src="docs/img/04-unlocked-export.jpg" alt="Unlocked export dock with recap line"><br><sub><b>4 · Signed export.</b> The dock turns green only when every lead is decided. Recap line and calibration line are copyable.</sub></td>
+    <td><img src="docs/img/03-blind-call.jpg" alt="Blind call screen"><br><sub><b>2 · Blind call.</b> Guess before you see any evidence. The guess is signed into the run.</sub></td>
+    <td><img src="docs/img/04-evidence-board.jpg" alt="Evidence board with a struck quote, an unclear verdict and the planted-quote button"><br><sub><b>3 · Evidence board.</b> Riskiest first. A struck quote, an unclear verdict that cannot be approved, a devil's-advocate note, and the planted-quote catch in Trap mode.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/06-unlocked-export.jpg" alt="Unlocked export dock with recap line"><br><sub><b>4 · Signed export.</b> The dock turns green only when every lead is decided. Recap line and calibration line are copyable.</sub></td>
+    <td><img src="docs/img/05-results.jpg" alt="Results tab with the 20-company blind test"><br><sub><b>Results tab.</b> Blind test, hard test, crossover and pooled totals, each with its limits stated.</sub></td>
   </tr>
 </table>
-
-<details>
-<summary><b>See the proof panel (blind test + crossover study)</b></summary>
-<br>
-<img src="docs/img/05-proof-modal.jpg" alt="Proof panel with blind-test and crossover results">
-</details>
 
 ## How it works
 

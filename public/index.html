@@ -6,14 +6,17 @@
   <title>LeadCheck: check your lead list, with proof</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="bar">
     <div class="wrap">
-      <span class="brand">LeadCheck</span>
-      <span class="gdpr" title="No person names, emails or social profiles are fetched or stored.">Public B2B pages only · 0 PII · €0.00</span>
+      <div class="id">
+        <svg class="mark" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="1" y="1" width="22" height="22" fill="none" stroke="#e8e6df" stroke-width="1.5"/><path d="M6 12.5l4 4 8-9" fill="none" stroke="#10b981" stroke-width="2.5"/><path d="M6 6h6" stroke="#be123c" stroke-width="2.5"/></svg>
+        <span class="brand">LeadCheck</span>
+        <span class="gdpr" title="No person names, emails or social profiles are fetched or stored."><i class="led"></i>Public B2B pages only · 0 PII · €0.00</span>
+      </div>
       <dl>
         <div class="mode"><dt>Mode</dt><dd id="barMode">Live</dd></div>
         <div><dt>Rule-skipped</dt><dd id="barSkipped">0 leads, 0 tokens</dd></div>
@@ -21,11 +24,13 @@
         <div><dt>Tokens</dt><dd id="barTokens">0 used, $0.00 free</dd></div>
         <div class="time"><dt>Elapsed</dt><dd id="barTime">0:00</dd></div>
       </dl>
-      <button type="button" id="proofBtn" class="proof-btn">20-Company Proof</button>
-      <details class="key">
-        <summary>Use your own free Groq key</summary>
-        <label>Groq API key, sent with each check and not stored <input id="apiKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
-      </details>
+      <div class="tools">
+        <button type="button" id="proofBtn" class="proof-btn">20-Company Proof</button>
+        <details class="key">
+          <summary>Groq API Key <i class="dot" id="keyDot"></i></summary>
+          <label>Free Groq key, sent with each check and not stored <input id="apiKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
+        </details>
+      </div>
     </div>
   </header>
 
@@ -33,38 +38,49 @@
     <div class="intro">
       <div id="pitch">
         <div>
-          <h1>Check your lead list against each company's own website.</h1>
+          <p class="eyebrow">Forensic B2B lead workbench · HETIC 2026</p>
+          <h1>Qualify every lead against <em>their own live site.</em></h1>
           <p class="lede">AI quotes their pages. Code checks every quote. You decide every lead before anything exports.</p>
+          <ul class="proofstrip">
+            <li><b>0 / 20</b><span>false-confident errors</span></li>
+            <li><b>49 / 50</b><span>quotes verified</span></li>
+            <li><b>€0.00</b><span>for 20 leads, 36.6k tokens</span></li>
+          </ul>
         </div>
         <figure class="specimen">
-          <figcaption>Two checks from the sample run</figcaption>
+          <div class="spec-bar"><span>Specimen · live quote verifier</span><span class="tag-ok">Code-checked</span></div>
           <p><span class="answer yes">Verified</span> <span><strong>calendly.com</strong> <q>Use Calendly for free</q></span></p>
           <p><span class="answer struck">Struck</span> <span><strong>basecamp.com</strong> <s>project management platform</s> <span class="tag">wrong chunk</span></span></p>
+          <figcaption>Two checks from the sample run. A quote is struck unless the exact words sit in the page passage the model was shown.</figcaption>
         </figure>
       </div>
       <ol class="steps" id="steps">
-        <li aria-current="step">Profile and list</li>
-        <li>Blind call</li>
-        <li>Evidence board</li>
-        <li>Export</li>
+        <li aria-current="step"><b>01</b> Profile &amp; list</li>
+        <li><b>02</b> Blind call</li>
+        <li><b>03</b> Evidence board</li>
+        <li><b>04</b> Signed export</li>
       </ol>
     </div>
 
     <form id="setup" class="panel" novalidate>
       <div class="panel-head">
-        <h2>Your customer and your list</h2>
+        <div>
+          <p class="kicker">Step 01 · Ideal customer profile</p>
+          <h2>Your customer and your list</h2>
+        </div>
         <div class="sample-wrap"><button type="button" id="sample" class="sample">Load sample (0 API calls)</button>
-        <p class="tour">Judge quick tour: Load sample, Continue, guess 2, Reveal, decide each lead, Download. No key needed.</p></div>
+          <p class="tour">Zero-key demo: replays 6 real sites with 1 struck quote and 1 rule-skip.</p></div>
       </div>
       <div class="columns">
         <div>
           <label>What you sell <input id="product" maxlength="300"></label>
-          <label>A good customer must (one per line, up to 6) <textarea id="criteria" rows="5"></textarea></label>
-          <label>Reject if their site says (one phrase per line, costs 0 tokens) <textarea id="excluded" rows="3"></textarea></label>
+          <label>A good customer must (one per line, up to 6) <span class="count" id="cCrit"></span><textarea id="criteria" rows="5"></textarea></label>
+          <label>Reject if their site says (one phrase per line, costs 0 tokens) <span class="count" id="cRules"></span><textarea id="excluded" rows="3"></textarea></label>
         </div>
         <div>
-          <label>Company websites (one per line, up to 20) <textarea id="urls" rows="9"></textarea></label>
-          <p class="note">Enter company websites only, not people. Page text is sent to a free model provider (Groq).</p>
+          <label>Company websites (one per line, up to 20) <span class="count" id="cUrls"></span><textarea id="urls" rows="9"></textarea></label>
+          <p id="urlWarn" class="error" role="alert"></p>
+          <p class="gdpr-note"><i class="led"></i>Company websites only, never people. Page text is sent to a free model provider (Groq). LinkedIn, X and other profile pages are refused.</p>
           <label id="liveRow" class="check" hidden><input type="checkbox" id="live"> <span>Re-run live on Groq (uses the shared free quota). Unticked: saved pages and answers, 0 API calls while the sample product, criteria, rules and companies stay as loaded. Edits or pasted text can call the model.</span></label>
         </div>
       </div>
@@ -73,9 +89,11 @@
     </form>
 
     <form id="blind" class="panel narrow" novalidate hidden>
+      <p class="kicker">Step 02 · Anti-anchoring</p>
       <h2 tabindex="-1">Blind call: guess before you see the evidence</h2>
       <p class="note">Your guess is locked into the run. The board then shows where the evidence agrees or clashes with it.</p>
       <div id="guesses"></div>
+      <p class="seal-note">Guesses are HMAC-SHA256 signed into the run before any model call.</p>
       <p id="blindError" class="error" role="alert"></p>
       <div class="actions">
         <button type="submit" id="go">Reveal evidence board</button>
@@ -85,10 +103,14 @@
 
     <section id="review" hidden>
       <div class="panel-head">
-        <h2 tabindex="-1">Evidence board</h2>
+        <div>
+          <p class="kicker">Step 03 · Forensic evidence board</p>
+          <h2 tabindex="-1">Evidence board</h2>
+        </div>
         <button type="button" id="restart" class="secondary">Start again</button>
       </div>
       <p id="status" role="status" aria-live="polite"></p>
+      <div id="filters" class="filters" role="group" aria-label="Filter leads"></div>
       <p class="note">Riskiest first: struck quotes, unreadable sites, clashes with your guess, unclear, then clean results.</p>
       <div class="rules">
         <h3>Active rules</h3>
@@ -96,10 +118,11 @@
       </div>
       <ol id="leads"></ol>
       <div class="export" id="exportBar">
+        <span class="progress" aria-hidden="true"><i id="progress"></i></span>
         <p id="lock" role="status"></p>
-        <button type="button" class="secondary" id="next" hidden>Go to next undecided lead</button>
+        <button type="button" class="secondary" id="next" hidden>Jump to next undecided</button>
         <button type="button" id="export" disabled>Download <span class="long">CSV and audit trail</span></button>
-        <p id="recap" class="recap" hidden><code id="recapText"></code> <button type="button" id="copyRecap" class="secondary">Copy</button></p>
+        <p id="recap" class="recap" hidden><span id="seal" class="seal"></span><code id="recapText"></code> <button type="button" id="copyRecap" class="secondary">Copy recap</button></p>
         <p id="files"></p>
         <ul id="blockers" class="error" role="alert"></ul>
       </div>
@@ -107,13 +130,13 @@
   </main>
   <dialog id="proof" aria-labelledby="proofTitle">
     <h2 id="proofTitle">20-company blind test</h2>
-    <p class="note">Labels written before the run. One labeller, 20 companies: a small sample. Reproduce: <code>node scripts/score.mjs</code></p>
+    <p class="note">Labels written before the run. One labeller, 20 companies: a small sample, and the same person labelled and decided. Reproduce: <code>node scripts/score.mjs</code></p>
     <table>
       <tr><th scope="row">Tool verdict matched the label</th><td>13/20</td></tr>
       <tr><th scope="row">False-confident errors (tool said the opposite)</th><td>0/20</td></tr>
-      <tr><th scope="row">Said unclear, human decided</th><td>7/20</td></tr>
-      <tr><th scope="row">Quotes verified / struck by code</th><td>49 / 1</td></tr>
-      <tr><th scope="row">Tokens used</th><td>36,621</td></tr>
+      <tr><th scope="row">Said unclear, human decided (safe)</th><td>7/20</td></tr>
+      <tr><th scope="row">Quotes verified / struck by code</th><td>49 / 1 (gong.io)</td></tr>
+      <tr><th scope="row">Tokens · model calls · fallbacks</th><td>36,621 · 18 · 8</td></tr>
       <tr><th scope="row">Cost</th><td>€0.00</td></tr>
       <tr class="pending"><th scope="row">Independent A/B timed study (by hand vs LeadCheck)</th><td>pending: __ min vs __ min per lead</td></tr>
     </table>

@@ -34,13 +34,16 @@ const pickedGuesses = () => Object.fromEntries([...$('guesses').querySelectorAll
 
 function renderGuesses() {
   const kept = pickedGuesses();
-  $('guesses').replaceChildren(...listed().slice(0, 2).map((domain) => el('fieldset', {}, el('legend', { textContent: domain }),
-    el('a', { href: 'https://' + domain, target: '_blank', rel: 'noopener noreferrer', textContent: 'Open their site' }),
+  const one = (domain) => el('fieldset', {}, el('legend', {}, el('b', { className: 'mono', textContent: domain.slice(0, 2).toUpperCase() }), domain),
+    el('a', { href: 'https://' + domain, target: '_blank', rel: 'noopener noreferrer', textContent: 'Inspect site ↗' }),
     el('div', { className: 'segmented' }, ...['fit', 'not fit'].map((v) => {
       const radio = el('input', { type: 'radio', name: 'guess-' + domain, value: v, checked: kept[domain] === v });
       radio.dataset.domain = domain;
       return el('label', {}, radio, el('span', { textContent: VERDICT[v] }));
-    })))));
+    })));
+  const all = listed();
+  const more = all.slice(2);
+  $('guesses').replaceChildren(...all.slice(0, 2).map(one), more.length && el('details', { open: more.some((d) => kept[d]) }, el('summary', { textContent: `Guess the other ${more.length} too (optional)` }), ...more.map(one)));
 }
 
 const STEPS = { setup: 0, blind: 1, review: 2 };
@@ -187,6 +190,7 @@ function decisionView(domain, item) {
   const verdictRow = el('label', {}, 'Your verdict', verdict);
   const reason = el('input', { value: d.reason ?? '', maxLength: 300 });
   const reasonLabel = el('span');
+  const counter = el('span', { className: 'count', 'aria-live': 'polite' });
   const phrase = el('input', { maxLength: 160, placeholder: 'e.g. physical goods' });
   const save = el('input', { type: 'checkbox' });
   const addRule = el('button', { type: 'button', className: 'secondary', textContent: 'Apply rule and re-run', disabled: true, onclick: () => rerunWithRule(phrase.value.trim()) });
@@ -196,8 +200,8 @@ function decisionView(domain, item) {
   const state = el('p', { className: 'state' });
   const box = el('fieldset', { className: 'decision' }, el('legend', { textContent: 'Your decision' }),
     el('div', { className: 'segmented' }, ...radios),
-    unclear && el('p', { className: 'note', textContent: 'Unclear cannot be approved. Edit or reject it.' }),
-    verdictRow, el('label', {}, reasonLabel, reason), rule, state);
+    unclear && el('p', { className: 'note', textContent: 'Unclear cannot be approved — click Edit or Reject and add a 10+ character reason.' }),
+    verdictRow, el('label', {}, reasonLabel, counter, reason), rule, state);
 
   // Shows only the fields this choice needs.
   const sync = () => {
@@ -208,6 +212,10 @@ function decisionView(domain, item) {
     reasonLabel.textContent = overrides ? 'Reason (required, at least 10 characters)' : 'Reason (optional)';
     // An exclusion rule only makes sense for a company you turn down.
     rule.hidden = !(overrides && final === 'not fit');
+    const len = reason.value.trim().length;
+    counter.hidden = !overrides;
+    counter.className = 'count' + (len >= 10 ? ' ready' : '');
+    counter.textContent = len >= 10 ? `Ready (${len} chars)` : `${len} / 10 chars min`;
     const pending = pendingReason(item);
     state.textContent = pending || `Decided: ${VERDICT[final]}`;
     box.classList.toggle('done', !pending);
@@ -223,6 +231,10 @@ function decisionView(domain, item) {
     $('blockers').replaceChildren();
     sync();
     updateStatus();
+    // The next control the decision needs gets the cursor.
+    if (event.target.type === 'radio' && action === 'edit') verdict.focus();
+    else if (event.target.type === 'radio' && action === 'reject') reason.focus();
+    else if (event.target === verdict && verdict.value) reason.focus();
   });
   sync();
   return box;
@@ -239,8 +251,11 @@ function card(domain, item, error) {
   const struck = result.criteria.filter((c) => c.struck).length;
   const verdictText = result.disqualifier ? 'Not fit · rule' : result.verdict === 'unclear' && result.criteria.length ? `Unclear · ${verified}/${result.criteria.length} criteria verified` : VERDICT[result.verdict];
 
+  const quotes = result.criteria.filter((c) => c.verified).map((c) => c.quote.toLowerCase());
+  const reused = quotes.some((q, i) => quotes.indexOf(q) !== i);
   const head = el('div', { className: 'lead-head' }, el('h3', { textContent: domain }),
     el('span', { className: `verdict ${result.verdict.replace(' ', '-')}`, textContent: verdictText }),
+    reused && el('span', { className: 'verdict reused-badge', textContent: 'Reused quote' }),
     struck > 0 && el('span', { className: 'verdict struck-count', textContent: `${struck} ${struck === 1 ? 'quote' : 'quotes'} struck` }),
     guess && el('span', { className: 'guess' + (clashes(result) ? ' clash' : guess === result.verdict ? ' agree' : ''),
       textContent: `Your guess vs. evidence: ${clashes(result) ? 'Clash' : guess === result.verdict ? 'Agree' : 'Inconclusive'} (you said ${VERDICT[guess].toLowerCase()})` }));
@@ -254,8 +269,7 @@ function card(domain, item, error) {
   if (result.status === 'offline') main.append(el('p', { className: 'error', textContent: `Offline fallback, no AI answer (${result.notice}). Read the hints and decide yourself.` }));
   if (result.status === 'unreadable') main.append(el('p', { className: 'error', textContent: 'This site could not be read. Paste the page text, or decide yourself.' }));
   if (result.criteria.length) main.append(el('ul', { className: 'criteria' }, ...result.criteria.map((c) => criterionView(item, c))));
-  const quotes = result.criteria.filter((c) => c.verified).map((c) => c.quote.toLowerCase());
-  if (quotes.some((q, i) => quotes.indexOf(q) !== i)) main.append(el('p', { className: 'dupe', role: 'note', textContent: 'Warning: the same quote backs 2 or more criteria. Check that it really supports each one.' }));
+  if (reused) main.append(el('p', { className: 'dupe', role: 'note', textContent: 'Reused quote across criteria — verify relevance. The same words back 2 or more answers.' }));
 
   if (result.doubt) side.append(el('div', { className: 'doubt' }, el('h4', { textContent: 'Why this lead might still fail' }), el('p', { textContent: result.doubt }), el('p', { className: 'fine', textContent: 'Model opinion. Code did not check it.' })));
   if (result.errors.length) side.append(el('div', { className: 'blocked' }, el('h4', { textContent: 'Pages that could not be read' }), el('p', { textContent: result.errors.join(' · ') })));
@@ -319,7 +333,7 @@ function updateBar() {
 
 function tick() {
   if (!session) return void ($('barTime').textContent = '0:00');
-  const s = Math.round((Date.now() - session.started) / 1000);
+  const s = Math.round(((session.frozen ?? Date.now()) - session.started) / 1000);
   $('barTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
@@ -333,9 +347,41 @@ function updateStatus(message) {
   $('exportBar').classList.toggle('open', !pending);
   $('export').disabled = pending > 0 || session.busy;
   $('next').hidden = !pending;
+  $('next').textContent = `Jump to next undecided (${pending})`;
+  $('progress').style.width = `${((domains.length - pending) / domains.length) * 100}%`;
+  // The run timer stops when the last decision is made and restarts if one is undone.
+  session.frozen = !pending && !session.busy ? (session.frozen ?? Date.now()) : null;
+  tick();
+  if (!pending && !session.busy && items.length) showRecap(items);
+  renderFilters();
   if (!session.busy) setStep(pending ? 2 : 3);
   renderRules();
   updateBar();
+}
+
+function showRecap(items) {
+  $('recapText').textContent = recapLine(items);
+  $('seal').textContent = 'Server re-checks every decision on download';
+  $('recap').hidden = false;
+}
+
+// Pills with live counts; filtering only hides cards, so typed decisions stay.
+let filter = 'all';
+const FILTERS = [['all', 'All', () => true], ['need', 'Needs decision', (i) => Boolean(pendingReason(i))], ['struck', 'Struck quotes', (i) => i.result.criteria.some((c) => c.struck)],
+  ['clash', 'Clashes', (i) => clashes(i.result)], ['fit', 'Fit', (i) => i.result.verdict === 'fit'], ['notfit', 'Not fit', (i) => i.result.verdict === 'not fit' && !i.result.disqualifier], ['rule', 'Rule-skipped', (i) => Boolean(i.result.disqualifier)]];
+function renderFilters() {
+  const items = [...session.items.values()];
+  $('filters').replaceChildren(...FILTERS.map(([key, label, test]) => {
+    const b = el('button', { type: 'button', className: 'pill' + (filter === key ? ' on' : ''), textContent: `${label} ${items.filter(test).length}` });
+    b.setAttribute('aria-pressed', String(filter === key));
+    b.onclick = () => { filter = key; renderFilters(); };
+    return b;
+  }));
+  const test = FILTERS.find(([k]) => k === filter)[2];
+  for (const li of $('leads').children) {
+    const item = session.items.get(li.dataset.domain);
+    li.hidden = filter !== 'all' && !(item && test(item));
+  }
 }
 
 // Moves keyboard focus and the view to the first lead that still blocks the download.
@@ -343,7 +389,14 @@ function focusUndecided() {
   const input = $('leads').querySelector('.decision.need input:not(:disabled), .decision:not(.done) input:not(:disabled)');
   input?.closest('.lead')?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   input?.focus({ preventScroll: true });
+  const lead = input?.closest('.lead');
+  lead?.classList.remove('spot');
+  void lead?.offsetWidth;
+  lead?.classList.add('spot');
 }
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'j' && !e.ctrlKey && !e.metaKey && !e.altKey && session && !$('review').hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) focusUndecided();
+});
 $('next').addEventListener('click', focusUndecided);
 $('proofBtn').addEventListener('click', () => $('proof').showModal());
 $('copyRecap').addEventListener('click', async () => {
@@ -370,6 +423,7 @@ function showCard(domain, error) {
   const fresh = card(domain, session.items.get(domain), error);
   const old = [...$('leads').children].find((li) => li.dataset.domain === domain);
   fresh.dataset.domain = domain;
+  fresh.style.setProperty('--i', String($('leads').children.length));
   if (old) old.replaceWith(fresh);
   else $('leads').append(fresh);
   updateStatus();
@@ -453,7 +507,7 @@ const md = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().replace(/[\\`*_[\]
 function recapLine(results) {
   const t = results.map((r) => r.result.telemetry);
   const sum = (k) => t.reduce((a, x) => a + (Number(x[k]) || 0), 0);
-  const s = Math.max(1, Math.round((Date.now() - session.started) / 1000));
+  const s = Math.max(1, Math.round(((session.frozen ?? Date.now()) - session.started) / 1000));
   return `${results.length} leads decided in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} (${(s / results.length).toFixed(1)}s/lead, checks included) · ${(sum('tokens_in') + sum('tokens_out')).toLocaleString('en-US')} tokens (€0.00) · ${sum('quotes_verified')} verified, ${sum('quotes_struck_out')} struck`;
 }
 
@@ -496,12 +550,12 @@ function clearFiles() {
   for (const a of $('files').querySelectorAll('a')) URL.revokeObjectURL(a.href);
   $('files').replaceChildren();
   $('recap').hidden = true;
-  $('copyRecap').textContent = 'Copy';
+  $('copyRecap').textContent = 'Copy recap';
 }
 
 $('setup').addEventListener('submit', (event) => {
   event.preventDefault();
-  const problem = !lines('criteria').length ? 'Add at least one thing a good customer must have' : !listed().length ? 'Add at least one company website' : '';
+  const problem = !lines('criteria').length ? 'Add at least one thing a good customer must have' : !listed().length ? 'Add at least one company website' : social().length ? 'Remove the social network addresses: public company websites only' : '';
   $('formError').textContent = problem;
   if (problem) return;
   renderGuesses();
@@ -534,8 +588,8 @@ $('export').addEventListener('click', async () => {
   if (status !== 200) return;
   clearFiles();
   const recap = recapLine(results);
-  $('recapText').textContent = recap;
-  $('recap').hidden = false;
+  showRecap(results);
+  $('seal').textContent = 'HMAC-SHA256 verified · 422 guard passed';
   const csv = fileLink('leadcheck.csv', 'text/csv', '﻿' + json.csv, 'Save CSV');
   $('files').replaceChildren(el('span', { textContent: 'Files ready:' }), csv, fileLink('leadcheck-audit-trail.md', 'text/markdown', auditTrail(started, results, recap), 'Save audit trail (.md)'));
   csv.click();
@@ -566,6 +620,20 @@ $('sample').addEventListener('click', () => {
 
 $('live').addEventListener('change', updateBar);
 $('setup').addEventListener('input', updateBar);
+// Same list as PERSONAL in lib/api.js: the server refuses these too.
+const SOCIAL = /(^|\.)(linkedin\.com|x\.com|twitter\.com|facebook\.com|instagram\.com|tiktok\.com)$/;
+const social = () => listed().filter((d) => SOCIAL.test(d));
+function updateCounts() {
+  $('cCrit').textContent = `${lines('criteria').length} / 6 criteria`;
+  $('cUrls').textContent = `${listed().length} / 20 domains`;
+  $('cRules').textContent = `${lines('excluded').length} / 10 rules`;
+  $('urlWarn').textContent = social().length ? `${social()[0]} is a social network. LeadCheck reads public company websites only, never personal profiles.` : '';
+  $('keyDot').classList.toggle('on', /^gsk_[A-Za-z0-9]{20,100}$/.test($('apiKey').value.trim()));
+}
+$('setup').addEventListener('input', updateCounts);
+$('apiKey').addEventListener('input', updateCounts);
+$('sample').addEventListener('click', updateCounts);
 setInterval(tick, 1000);
 window.addEventListener('beforeunload', (e) => session && e.preventDefault());
 updateBar();
+updateCounts();

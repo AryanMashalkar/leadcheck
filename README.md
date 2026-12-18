@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://leadcheck-iota.vercel.app"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-open-10b981?style=for-the-badge&labelColor=0e1116"></a>
   <a href="https://github.com/AryanMashalkar/leadcheck/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AryanMashalkar/leadcheck/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="tests" src="https://img.shields.io/badge/tests-41%20passing-047857">
+  <img alt="tests" src="https://img.shields.io/badge/tests-45%20passing-047857">
   <img alt="runtime cost" src="https://img.shields.io/badge/runtime%20cost-%E2%82%AC0.00-047857">
   <img alt="dependencies" src="https://img.shields.io/badge/npm%20dependencies-0-0e1116">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-0e1116">
@@ -80,7 +80,7 @@ More detail (trust boundaries, sequence diagram, file map): [docs/architecture.m
 Everything below is reproducible from files in this repo: `npm run eval`.
 
 ### 20-company blind test
-Hand labels were written **before** any run. Tool matched the label on **13/20**, said the opposite on **0/20**, said "unclear" on **7/20** (left to the human). **49** quotes verified, **1** struck (`gong.io`). 36,621 tokens, 18 model calls, 8 automatic fallbacks to the 20b model, **€0.00**. Blind guesses: `postmarkapp.com` matched the label, `gong.io` clashed (guess *fit*, label *not fit*).
+The hand labels are the labeller's own, written without the tool and, per the labeller, before the run. That order is self-reported: `labels.csv` and `leadcheck.csv` were added to git in the same commit, so git cannot show it (the hard set below is set up so that it can). Tool matched the label on **13/20**, said the opposite on **0/20**, said "unclear" on **7/20** (left to the human). **49** quotes verified, **1** struck (`gong.io`). 36,621 tokens, 18 model calls, 8 automatic fallbacks to the 20b model, **€0.00**. Blind guesses: `postmarkapp.com` matched the label, `gong.io` clashed (guess *fit*, label *not fit*).
 
 ### Ablation: what does the verification step add? (same 20 companies)
 | Arm | Verdicts | Evidence |
@@ -107,6 +107,12 @@ Tool matched **21/30**, opposite **0/30**, unclear **9/30**. 78 quotes verified,
 ### Offline fallback (no Groq key)
 [`offline-fallback-set-a.csv`](blind-test/offline-fallback-set-a.csv) is a real run with no key: all 5 leads "unclear", 0 tokens, 0 verified quotes. The tester decided by hand and got 3/5 right, which is why unclear can never be approved without a written reason.
 
+### Hard set: 30 borderline companies (set up, not yet run)
+The 20 companies above are easy. [`blind-test/hard/`](blind-test/hard/INSTRUCTIONS.md) holds 30 deliberately borderline ones (sales-led enterprise SaaS with public APIs, consulting firms, prosumer software with mixed pricing, direct competitors that trigger the exclusion rule). Two people label them independently and commit the files **first**; only then does `node scripts/hard.mjs` run a raw model prompt and the LeadCheck pipeline on the same pages, and `node scripts/order-proof.mjs` checks from git history that the labels came before the results. Cohen's kappa is reported before the two labellers adjudicate. **No results yet**: the labels are still to be written, and we will publish the outcome whichever arm wins.
+
+### Outsider timed study (protocol ready, no data yet)
+[`blind-test/study/PROTOCOL.md`](blind-test/study/PROTOCOL.md): 4 to 6 outside testers, each doing 5 companies by hand and 5 with the tool, order and set alternated. `node scripts/study.mjs` reports medians, ranges and a paired per-tester line. Until it is run, the only timings are the 2-person crossover above.
+
 ### Honest limits
 One labeller who also made the final decisions on the 20 companies, so the "20/20 after the human step" figure is **not** an independent accuracy. The crossover is 10 companies and 2 testers; manual times and manual accuracy are self-reported; Tester 2's tool time was not logged and Tester 1's two runs used different sets. Full report: [docs/time-saved-report.md](docs/time-saved-report.md).
 
@@ -114,17 +120,20 @@ One labeller who also made the final decisions on the 20 companies, so the "20/2
 <summary><b>Reproduce every number (click to expand)</b></summary>
 
 ```bash
-npm test                                   # 41 tests, Node's built-in runner
+npm test                                   # 45 tests, Node's built-in runner
 npm run build                              # parses every file the deploy serves
 npm run eval                               # blind test, crossover, pooled totals, by-hand vs tool summary
 
 node scripts/score.mjs blind-test/labels.csv blind-test/leadcheck.csv
 node scripts/study.mjs                     # timed-study summary from blind-test/study/sessions.csv
-node scripts/kappa.mjs blind-test/labels.csv <second-labeller.csv>   # labeller agreement
+node scripts/kappa.mjs blind-test/hard/labels-a.csv blind-test/hard/labels-b.csv   # labeller agreement + disagreements
+node scripts/hard.mjs                      # hard set, both arms; needs GROQ_API_KEY and committed labels
+node scripts/order-proof.mjs <labels> <results>   # PROOF only if labels were committed first
+node scripts/run-profile.mjs profiles/dtc-back-in-stock.json allbirds.com stripe.com   # any profile, live
 node scripts/ablation.mjs                  # raw-model arm; needs GROQ_API_KEY
 ```
 
-Files in `blind-test/`: `labels.csv` (hand labels), `leadcheck.csv` (20-company export), `leadcheck-audit-trail.md`, `crossover-t1-set-b.csv`, `crossover-t2-set-a.csv`, `offline-fallback-set-a.csv`, `ablation.csv`, `study/sessions.csv`.
+Files in `blind-test/`: `labels.csv` (hand labels), `leadcheck.csv` (20-company export), `leadcheck-audit-trail.md`, `crossover-t1-set-b.csv`, `crossover-t2-set-a.csv`, `offline-fallback-set-a.csv`, `ablation.csv`, `study/` (protocol, assignments, sessions), `hard/` (30-company protocol and labels).
 </details>
 
 ## Run it
@@ -139,6 +148,9 @@ node server.js            # http://localhost:3000  (Node 22+, nothing to install
 | `EXPORT_SECRET` | Signs runs and results (HMAC-SHA256). Required on Vercel; any 32-byte hex string. |
 
 Put both in `.env.local` (gitignored, never committed; `.env.example` lists names only). On Vercel: Project Settings → Environment Variables → Production. A visitor can also paste their own free Groq key in the page header; it is sent with each check and not stored.
+
+## Use it for a different customer
+The pipeline takes a *profile*: what you sell, what a good customer must have, and phrases that rule a company out. Swap it and the same checks apply. Two presets ship in [`profiles/`](profiles/), with an observed run of the second one (a back-in-stock app for online stores) in [docs/profiles.md](docs/profiles.md).
 
 ## Responsible AI
 
@@ -157,10 +169,11 @@ AI-assisted development: built with Claude Code, then reviewed, run and tested b
 api/        three routes (start, analyze, export), thin wrappers
 lib/        fetch · analyze (prompt, quote check, verdict) · llm (Groq, fallback) · export (signing, gate, CSV)
 public/     index.html · style.css · app.js  (plain HTML, CSS, ES modules)
-scripts/    score · study · kappa · ablation · build
+scripts/    score · study · kappa · ablation · hard · order-proof · run-profile · build
+profiles/   reusable customer profiles (JSON)
 blind-test/ labels, exports, crossover and offline runs, study sessions
 docs/       architecture · time-saved report · submission text · images
-test/       41 tests
+test/       45 tests
 ```
 
 ## License

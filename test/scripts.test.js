@@ -29,3 +29,53 @@ test('the export carries the browser-reported decision time', () => {
   assert.match(csv.split('\r\n')[0], /"decided_at_s"$/);
   assert.match(csv.split('\r\n')[1], /"42"$/);
 });
+
+test('order proof needs labels committed strictly before results', async () => {
+  const { order } = await import('../scripts/order-proof.mjs');
+  const a = { hash: 'aaa', time: '2026-12-18T09:00:00+05:30' };
+  const b = { hash: 'bbb', time: '2026-12-18T10:00:00+05:30' };
+  assert.equal(order(a, b).proof, true);
+  assert.equal(order(b, a).proof, false);
+  assert.equal(order(a, { ...a }).proof, false, 'same commit proves nothing');
+  assert.equal(order(null, b).proof, false);
+});
+
+test('kappa counts unclear as its own label and lists disagreements', () => {
+  const rows = (v) => v.map(([company, label]) => ({ company, label }));
+  const r = kappa(rows([['a', 'fit'], ['b', 'unclear'], ['c', 'not fit']]), rows([['a', 'fit'], ['b', 'not fit'], ['c', 'not fit']]));
+  assert.deepEqual(r.disagreements, ['b: unclear vs not fit']);
+  assert.ok(r.kappa < 1 && r.kappa > 0);
+});
+
+test('whole sample flow: locked export is 422, then 200 once every lead is decided', async () => {
+  const sample = (await import('../data/sample.json', { with: { type: 'json' } })).default;
+  const { start, analyze, exportRun } = await import('../lib/api.js');
+  const urls = Object.keys(sample.companies);
+  const { json: { run, signature } } = start({ urls, profile: sample.profile, sample: true, guesses: { [urls[0]]: 'fit', [urls[1]]: 'not fit' } });
+  const results = [];
+  for (const domain of urls) {
+    const { status, json } = await analyze({ run, signature, domain });
+    assert.equal(status, 200);
+    results.push({ result: json.result, signature: json.signature });
+  }
+  const send = (decisions) => exportRun(JSON.parse(JSON.stringify({ run, signature, results: results.map((r, i) => ({ ...r, decision: decisions(r.result, i) })) })));
+  const locked = send(() => undefined);
+  assert.equal(locked.status, 422);
+  assert.equal(locked.json.blockers.length, urls.length);
+  // Approve what is clear; unclear leads must be edited with a written reason.
+  const done = send((r, i) => (r.verdict === 'unclear' ? { action: 'edit', verdict: 'not fit', reason: 'Checked the site myself', t: 5 + i } : { action: 'approve', t: 5 + i }));
+  assert.equal(done.status, 200);
+  const rows = parseCsv(done.json.csv);
+  assert.equal(new Set(rows.map((r) => r.company)).size, urls.length);
+  assert.ok(rows.every((r) => r.decided_at_s !== ''));
+});
+
+test('paired summary compares each tester with themselves', async () => {
+  const { paired } = await import('../scripts/study.mjs');
+  const r = paired([
+    { tester: 'O1', arm: 'manual', companies: '5', seconds: '300' }, { tester: 'O1', arm: 'tool', companies: '5', seconds: '100' },
+    { tester: 'O2', arm: 'manual', companies: '5', seconds: '200' }, { tester: 'O2', arm: 'tool', companies: '5', seconds: '' },
+  ]);
+  assert.equal(r.testers, 1);
+  assert.ok(Math.abs(r.medianSaved - 2 / 3) < 1e-9);
+});

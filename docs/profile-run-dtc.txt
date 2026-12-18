@@ -1,0 +1,36 @@
+
+allbirds.com: FIT (assessed) - 4 verified, 0 struck, 1814 tokens, model openai/gpt-oss-120b
+  YES (quote verified) Sells physical products directly to consumers from its own website | "shoes, flats, and clothing"
+  YES (quote verified) Has an online shop with a cart or checkout on its own domain | "Added to Cart"
+  YES (quote verified) Shows product prices on its own website | "$60 $75"
+  YES (quote verified) Publishes a shipping or returns policy | "FREE shipping & returns"
+
+patagonia.com: UNCLEAR (assessed) - 3 verified, 0 struck, 1845 tokens, model openai/gpt-oss-120b
+  YES (quote verified) Sells physical products directly to consumers from its own website | "designer of outdoor clothing and gear"
+  YES (quote verified) Has an online shop with a cart or checkout on its own domain | "Create an Account Log in to Existing Account Shop by Category"
+  NOT SHOWN Shows product prices on its own website
+  YES (quote verified) Publishes a shipping or returns policy | "Returns & Exchanges"
+
+kingarthurbaking.com: FIT (assessed) - 4 verified, 0 struck, 1790 tokens, model openai/gpt-oss-20b
+  YES (quote verified) Sells physical products directly to consumers from its own website | "Shop Online for Flour, Ingredients, Baking Mixes and Kitchen Tools."
+  YES (quote verified) Has an online shop with a cart or checkout on its own domain | "View your cart"
+  YES (quote verified) Shows product prices on its own website | "$379.95"
+  YES (quote verified) Publishes a shipping or returns policy | "Shipping Returns & Refunds"
+
+stripe.com: NOT FIT (assessed) - 3 verified, 1 struck, 2191 tokens, model openai/gpt-oss-20b
+  NO (quote verified) Sells physical products directly to consumers from its own website | "Stripe is a financial services platform that helps all types of businesses accept payments"
+  NO (quote verified) Has an online shop with a cart or checkout on its own domain | "Stripe is a financial services platform that helps all types of businesses accept payments"
+  NO (quote verified) Shows product prices on its own website | "View Stripe fees and pricing for every product"
+  NOT SHOWN (quote STRUCK) Publishes a shipping or returns policy
+
+bluebottlecoffee.com: UNCLEAR (assessed) - 3 verified, 0 struck, 1581 tokens, model openai/gpt-oss-120b
+  YES (quote verified) Sells physical products directly to consumers from its own website | "$90 Macerated Cherries, Jasmine, Dark Chocolate Excluded from Promotion Add to Cart"
+  YES (quote verified) Has an online shop with a cart or checkout on its own domain | "$90 Macerated Cherries, Jasmine, Dark Chocolate Excluded from Promotion Add to Cart"
+  YES (quote verified) Shows product prices on its own website | "$90 Macerated Cherries, Jasmine, Dark Chocolate Excluded from Promotion Add to Cart"
+  NOT SHOWN Publishes a shipping or returns policy
+
+notion.so: UNCLEAR (assessed) - 1 verified, 0 struck, 2297 tokens, model openai/gpt-oss-20b
+  NOT SHOWN Sells physical products directly to consumers from its own website
+  NOT SHOWN Has an online shop with a cart or checkout on its own domain
+  YES (quote verified) Shows product prices on its own website | "$0 per seat / month"
+  NOT SHOWN Publishes a shipping or returns policy

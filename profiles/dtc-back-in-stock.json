@@ -1,0 +1,14 @@
+{
+  "product": "A back-in-stock and restock alert app for small online stores that sell physical products directly to shoppers",
+  "criteria": [
+    "Sells physical products directly to consumers from its own website",
+    "Has an online shop with a cart or checkout on its own domain",
+    "Shows product prices on its own website",
+    "Publishes a shipping or returns policy"
+  ],
+  "excludedPhrases": [
+    "wholesale only",
+    "request a quote"
+  ],
+  "excludedDomains": []
+}

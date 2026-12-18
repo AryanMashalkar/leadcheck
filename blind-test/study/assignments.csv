@@ -1,0 +1,7 @@
+tester,first_arm,first_set,second_arm,second_set
+O1,manual,A,tool,B
+O2,manual,B,tool,A
+O3,tool,B,manual,A
+O4,tool,A,manual,B
+O5,manual,A,tool,B
+O6,tool,B,manual,A

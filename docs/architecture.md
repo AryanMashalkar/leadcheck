@@ -76,5 +76,5 @@ sequenceDiagram
 | `public/` | The whole UI: plain HTML, CSS and ES modules |
 | `scripts/score.mjs` | Scores any export against hand labels |
 | `scripts/ablation.mjs` | Raw-model arm of the ablation |
-| `scripts/study.mjs`, `scripts/kappa.mjs` | Timed-study summary and labeller agreement |
-| `test/` | 41 tests with Node's built-in runner |
+| `scripts/study.mjs`, `scripts/kappa.mjs`, `scripts/hard.mjs`, `scripts/order-proof.mjs`, `scripts/run-profile.mjs` | Timed-study summary, labeller agreement, hard-set arms, git label-order proof, run any profile |
+| `test/` | 45 tests with Node's built-in runner |

@@ -1,0 +1,14 @@
+{
+  "product": "An API uptime and incident alert tool sold to small software teams",
+  "criteria": [
+    "Sells B2B software or developer infrastructure (not consumer retail, media, or pure consulting)",
+    "Offers a public developer API or webhooks with public documentation",
+    "Publishes transparent self-serve pricing on its website (not exclusively \"Contact Sales\" or quote-only)",
+    "Offers self-serve signup or a free trial/free tier without requiring a sales demo first"
+  ],
+  "excludedPhrases": [
+    "uptime monitoring",
+    "status page monitoring"
+  ],
+  "excludedDomains": []
+}

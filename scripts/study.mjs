@@ -22,6 +22,14 @@ export function summarise(rows) {
   return arms;
 }
 
+// Testers who did both arms with a logged time: how much faster was the tool, per lead, for the same person.
+export function paired(rows) {
+  const by = {};
+  for (const r of rows) if (r.seconds !== '') (by[r.tester] ??= {})[r.arm] = Number(r.seconds) / Number(r.companies);
+  const saved = Object.entries(by).filter(([, a]) => a.manual && a.tool).map(([tester, a]) => ({ tester, saved: 1 - a.tool / a.manual }));
+  return { testers: saved.length, medianSaved: median(saved.map((x) => x.saved)), each: saved };
+}
+
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 if (process.argv[1]?.endsWith('study.mjs')) {
@@ -33,5 +41,7 @@ if (process.argv[1]?.endsWith('study.mjs')) {
       (m === null ? ', no timings' : `, median ${m.toFixed(1)} s/lead (range ${Math.min(...a.perLead).toFixed(1)}-${Math.max(...a.perLead).toFixed(1)}, ${mmss(m * 5)} per 5 leads)`) +
       (a.notLogged ? `, ${a.notLogged} session(s) with no time logged` : ''));
   }
+  const p = paired(parseCsv(readFileSync(file, 'utf8')));
+  if (p.testers) console.log(`paired ${p.testers} tester(s) with both arms timed: median time saved per lead ${(100 * p.medianSaved).toFixed(0)}% (${p.each.map((x) => x.tester + ' ' + (100 * x.saved).toFixed(0) + '%').join(', ')})`);
   console.log('Small sample. Times are as reported in the source column, not measured by the app, unless marked "app".');
 }

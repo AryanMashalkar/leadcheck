@@ -17,6 +17,19 @@ Built for the *AI Agents for Founders Challenge, HETIC 2026*. No framework, no b
 
 > **Try it in 30 seconds, no key needed:** open the [live demo](https://leadcheck-iota.vercel.app) → **Load sample (0 API calls)** → *Continue* → guess two companies → *Reveal evidence board* → decide each lead → *Download*.
 
+## The headline, measured
+
+On the 27 scored borderline companies, both arms reading the same pages:
+
+| | Raw model prompt | LeadCheck |
+|---|---|---|
+| **Confidently wrong** (said the opposite of the label) | **5 of 27** | **2 of 27** (and 0 of 20 on the easy set: **2 of 47** overall) |
+| **Quotes shown that are not on the page** | 5 of 27 | **0**: every quote shown is code-verified (2 of 75 struck) |
+| Right, or handed to a human as "unclear" | 22 of 27 | **25 of 27** |
+| Plain match rate | **22 of 27** (raw wins) | 17 of 27 |
+
+The tool does not win on plain match rate and we say so. It wins where a wrong answer costs a founder money: it is wrong with confidence less often, never shows a quote the page does not contain, and hands the doubtful leads to a person. Small samples and one adjudication rule fixed before any run: see Results and Honest limits below.
+
 ## The flow, with real screenshots
 
 <table>
@@ -130,7 +143,14 @@ What this shows, and what it does not:
 ### Outsider timed study (protocol ready, no data yet)
 [`blind-test/study/PROTOCOL.md`](blind-test/study/PROTOCOL.md): 4 to 6 outside testers, each doing 5 companies by hand and 5 with the tool, order and set alternated. `node scripts/study.mjs` reports medians, ranges and a paired per-tester line. Until it is run, the only timings are the 2-person crossover above.
 
-### Honest limits
+### Evidence still to collect (protocols ready, no data yet)
+- **Held-out set:** 25 new borderline companies in `blind-test/heldout/`, none used before, labelled by two people before any run, with git history as the proof of order. The tool may not be changed between labels and results.
+- **Second labeller for the 20-company blind test:** `blind-test/second-labeller/`, so the 20/20 stops resting on one person.
+- **Outsider timed study:** `blind-test/study/PROTOCOL.md`, 4 to 6 testers.
+
+Until these are committed with real results, none of the numbers above include them.
+
+## Honest limits
 One labeller who also made the final decisions on the 20 companies, so the "20/20 after the human step" figure is **not** an independent accuracy. The crossover is 10 companies and 2 testers; manual times and manual accuracy are self-reported; Tester 2's tool time was not logged and Tester 1's two runs used different sets. Full report: [docs/time-saved-report.md](docs/time-saved-report.md).
 
 <details>
